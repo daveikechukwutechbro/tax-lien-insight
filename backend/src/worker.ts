@@ -30,19 +30,4 @@ export default {
     });
   },
 
-  // Fires every minute to keep the isolate and the Neon compute warm.
-  async scheduled(_event: unknown, _env: unknown, ctx: ExecutionCtx): Promise<void> {
-    const pool = await createRequestPool();
-    ctx.waitUntil(
-      (async () => {
-        try {
-          await pool.query("SELECT 1");
-        } catch {
-          // best-effort keep-warm; never let a failure surface
-        } finally {
-          await pool.end().catch(() => {});
-        }
-      })(),
-    );
-  },
 };
