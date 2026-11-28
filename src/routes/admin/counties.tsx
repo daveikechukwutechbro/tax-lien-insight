@@ -200,11 +200,11 @@ function CountiesAdmin() {
         />
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-hairline bg-surface">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-hairline bg-surface">
         {isLoading ? (
           <div className="px-5 py-14 text-center text-sm text-ink-muted">Loading jurisdictions…</div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[680px] text-sm">
             <thead>
               <tr className="border-b border-hairline text-left text-xs uppercase tracking-wider text-ink-muted">
                 <th className="px-5 py-3">Name</th>

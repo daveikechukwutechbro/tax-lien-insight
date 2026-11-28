@@ -49,7 +49,7 @@ function DashboardLayout() {
             <DashboardSidebar />
           </div>
           <div className="min-w-0">
-            <div className="mb-3 flex items-center gap-1 lg:hidden">
+            <div className="mb-2 flex items-center gap-1 lg:hidden">
               {!isRoot && (
                 <Link
                   to="/dashboard"
@@ -59,7 +59,7 @@ function DashboardLayout() {
                   <ChevronLeft className="size-5" />
                 </Link>
               )}
-              <h1 className="font-display text-lg font-600 text-navy">{label}</h1>
+              <h1 className="sr-only">{label}</h1>
             </div>
             <Outlet />
           </div>

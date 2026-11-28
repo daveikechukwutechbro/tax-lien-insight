@@ -48,15 +48,17 @@ function WonPage() {
         {won.length === 0 ? <p className="p-8 text-center text-sm text-ink-muted">You haven't won any properties yet.</p> :
           <ul className="divide-y divide-hairline">
             {won.map((b) => (
-              <li key={b.bid_id} className="flex items-center gap-4 p-4">
+              <li key={b.bid_id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
                 {b.lien.property.image_url && <img src={b.lien.property.image_url} alt="" className="size-16 rounded-md object-cover" />}
                 <div className="min-w-0 flex-1">
                   <Link to="/properties/$id" params={{ id: b.lien.property.id }} className="font-600 text-navy hover:underline">{b.lien.property.address}</Link>
                   <div className="text-xs text-ink-muted">{b.lien.property.city}, {b.lien.property.state}</div>
                 </div>
-                <div className="text-sm"><div className="text-xs text-ink-muted">Winning Bid</div><div className="font-600">{fmt(b.lien.taxes_owed)}</div></div>
-                <div className="text-sm"><div className="text-xs text-ink-muted">Interest Rate</div><div className="font-600">{b.interest_rate.toFixed(2)}%</div></div>
-                <div className="flex flex-col items-end gap-2">
+                <div className="grid grid-cols-2 gap-4 sm:contents">
+                  <div className="text-sm"><div className="text-xs text-ink-muted">Winning Bid</div><div className="font-600">{fmt(b.lien.taxes_owed)}</div></div>
+                  <div className="text-sm"><div className="text-xs text-ink-muted">Interest Rate</div><div className="font-600">{b.interest_rate.toFixed(2)}%</div></div>
+                </div>
+                <div className="flex flex-row items-center justify-between gap-2 sm:flex-col sm:items-end">
                   <span className="rounded bg-success-soft px-2 py-0.5 text-xs font-500 text-success">Active</span>
                   <button
                     type="button"

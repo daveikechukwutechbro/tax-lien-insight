@@ -25,7 +25,9 @@ export const Route = createFileRoute("/auctions")({
     return (
       <div className="container-tight py-20 text-center">
         <h1 className="font-display text-2xl text-navy">Couldn't load auctions</h1>
-        <p className="mt-2 text-sm text-ink-muted">{error.message}</p>
+        <p className="mt-2 text-sm text-ink-muted">
+          {error instanceof Error ? error.message : "Please try again in a moment."}
+        </p>
         <button className="mt-4 rounded bg-navy px-4 py-2 text-sm text-white" onClick={() => { router.invalidate(); reset(); }}>Retry</button>
       </div>
     );

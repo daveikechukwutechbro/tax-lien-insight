@@ -54,11 +54,11 @@ function SearchPage() {
   const groups = groupByCounty(results);
 
   return (
-    <div className="container-tight py-10">
-      <h1 className="font-display text-4xl font-600 text-navy">Search Properties</h1>
+    <div className="container-tight py-6 sm:py-8 lg:py-10">
+      <h1 className="font-display text-3xl font-600 text-navy sm:text-4xl">Search Properties</h1>
       <p className="mt-2 text-ink-muted">Find tax lien properties across participating counties, organized by their auction county.</p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[240px_1fr]">
+      <div className="mt-4 grid gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-[240px_1fr]">
         <aside className="rounded-xl border border-hairline bg-surface p-4 text-sm">
           <div className="text-xs font-600 uppercase tracking-wider text-ink-muted">Filters</div>
           <label className="mt-3 block"><span className="text-xs text-ink-muted">Keyword</span>
@@ -98,7 +98,7 @@ function SearchPage() {
                 {g.items.map((r) => {
                   const liened = Boolean(r.auctionId && r.lotId);
                   return (
-                    <li key={r.id} className="flex flex-col rounded-xl border border-hairline bg-surface p-4">
+                    <li key={r.id} className="flex min-w-0 flex-col rounded-xl border border-hairline bg-surface p-3 sm:p-4">
                       <div className="flex flex-wrap items-start gap-4">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">

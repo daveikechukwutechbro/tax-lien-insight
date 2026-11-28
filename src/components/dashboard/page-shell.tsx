@@ -15,8 +15,8 @@ export function PageIntro({
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="font-display text-3xl font-600 text-navy lg:text-4xl">{title}</h1>
-        {subtitle && <p className="mt-1 text-[15px] text-ink-muted">{subtitle}</p>}
+        <h1 className="font-display text-2xl font-600 text-navy sm:text-3xl lg:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-ink-muted sm:text-[15px]">{subtitle}</p>}
       </div>
       {actions && <div className="shrink-0">{actions}</div>}
     </div>
@@ -51,7 +51,7 @@ export function StatCard({
   const card = (
     <div
       className={cn(
-        "flex aspect-square flex-col justify-between rounded-2xl border border-hairline bg-surface p-3.5 shadow-sm",
+        "flex min-h-[112px] flex-col justify-between rounded-xl border border-hairline bg-surface p-3 shadow-sm sm:min-h-[128px] sm:p-3.5",
         to && "transition-colors hover:border-navy/40 hover:bg-surface-alt/50",
         className,
       )}

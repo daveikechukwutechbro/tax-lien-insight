@@ -87,7 +87,7 @@ function UsersAdmin() {
 
   return (
     <div>
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-display text-2xl font-600 text-navy">Users</h2>
           <p className="mt-1 text-sm text-ink-muted">
@@ -98,7 +98,7 @@ function UsersAdmin() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search name or id…"
-          className="h-9 w-64 rounded-md border border-hairline bg-surface px-3 text-sm"
+          className="h-9 w-full rounded-md border border-hairline bg-surface px-3 text-sm sm:w-64"
         />
       </div>
       <div className="mt-6 overflow-x-auto rounded-xl border border-hairline bg-surface">

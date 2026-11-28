@@ -3,8 +3,8 @@ import { AlertTriangle, House, RefreshCcw, SearchX } from "lucide-react";
 
 export function RouteNotFound() {
   return (
-    <section className="container-tight py-20">
-      <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-surface p-8 text-center shadow-sm">
+    <section className="container-tight py-10 sm:py-14 lg:py-20">
+      <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-surface p-5 text-center shadow-sm sm:p-6 lg:p-8">
         <div className="mx-auto grid size-13 place-items-center rounded-full bg-gold/15 text-gold">
           <SearchX className="size-6" strokeWidth={1.75} />
         </div>
@@ -29,8 +29,8 @@ export function RouteNotFound() {
 
 export function RouteErrorFallback({ reset }: { error?: unknown; reset?: () => void }) {
   return (
-    <section className="container-tight py-20">
-      <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-surface p-8 text-center shadow-sm">
+    <section className="container-tight py-10 sm:py-14 lg:py-20">
+      <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-surface p-5 text-center shadow-sm sm:p-6 lg:p-8">
         <div className="mx-auto grid size-13 place-items-center rounded-full bg-gold/15 text-gold">
           <AlertTriangle className="size-6" strokeWidth={1.75} />
         </div>

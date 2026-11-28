@@ -154,6 +154,12 @@ export const SITE_CONTENT_DEFAULTS = {
       "Browse the next multi-state tax lien auction. Review scheduled properties and counties, then register to bid on secured tax lien certificates.",
     ctaTitle: "Register now to participate in the auction.",
     ctaSubtitle: "Create an account, add funds, and be ready to bid when the auction goes live.",
+    featuredLotId: "",
+    homeStatProperties: "",
+    homeStatCounties: "",
+    homeStatTaxesOwed: "",
+    homeStatAuctionDate: "",
+    homeStatRegisteredBidders: "",
     whyInvest: [
       { text: "Earn interest up to 18% or more" },
       { text: "Secured by real estate" },
@@ -456,12 +462,42 @@ export const SITE_CONTENT_SCHEMAS: ContentSchema[] = [
     slug: "home",
     label: "Home page",
     description:
-      "The headline, call-to-action, search-engine text, and section visibility for the landing page.",
+      "The headline, featured auction property, homepage statistics, call-to-action, search-engine text, and section visibility for the landing page.",
     fields: [
       { key: "heroTitle", label: "Hero title", type: "text" },
       { key: "heroSubtitle", label: "Hero subtitle", type: "textarea" },
       { key: "seoTitle", label: "SEO title", type: "text", help: SEO_TITLE_HELP },
       { key: "seoDescription", label: "SEO description", type: "textarea", help: SEO_DESC_HELP },
+      {
+        key: "homeStatProperties",
+        label: "Properties scheduled display override",
+        type: "text",
+        help: "Optional. Leave blank to use the live auction total. Enter the exact display value you want shown (for example, 125).",
+      },
+      {
+        key: "homeStatCounties",
+        label: "Counties included display override",
+        type: "text",
+        help: "Optional. Leave blank to use the live auction total.",
+      },
+      {
+        key: "homeStatTaxesOwed",
+        label: "Total taxes owed display override",
+        type: "text",
+        help: "Optional. Leave blank to use the live auction total. You may enter a formatted value such as $1,250,000.",
+      },
+      {
+        key: "homeStatAuctionDate",
+        label: "Auction date display override",
+        type: "text",
+        help: "Optional display text only. Leave blank to use the next auction's date. The countdown always uses the actual start time set under Admin → Auctions.",
+      },
+      {
+        key: "homeStatRegisteredBidders",
+        label: "Registered bidders display",
+        type: "text",
+        help: "Enter the value to display (for example, 42 or TBD). This is an admin-managed display value, not a live registration count.",
+      },
       { key: "ctaTitle", label: "Registration banner title", type: "text" },
       { key: "ctaSubtitle", label: "Registration banner subtitle", type: "textarea" },
       {

@@ -42,7 +42,15 @@ export interface PropertyRecord {
   propertyRedemptionMonths: number | null;
 }
 
-const PROPERTY_JOINS = `
+function propertyJoins(upcomingOnly = false): string {
+  const lotFilter = upcomingOnly
+    ? `AND al.status NOT IN ('cancelled','withdrawn','archived')
+      AND al.is_visible = true
+      AND (al.property_id IS NULL OR p.is_visible = true)
+      AND a.status IN ('scheduled','registration_open','registration_closed','live')`
+    : `AND al.status NOT IN ('cancelled','withdrawn','archived')
+      AND a.status NOT IN ('cancelled','archived')`;
+  return `
   LEFT JOIN jurisdictions j ON j.id = p.jurisdiction_id
   LEFT JOIN states s ON s.id = j.state_id
   LEFT JOIN LATERAL (
@@ -51,11 +59,11 @@ const PROPERTY_JOINS = `
     FROM auction_lots al
     JOIN auctions a ON a.id = al.auction_id
     WHERE al.property_id = p.id
-      AND al.status NOT IN ('cancelled','withdrawn','archived')
-      AND a.status NOT IN ('cancelled','archived')
+      ${lotFilter}
     ORDER BY a.starts_at DESC NULLS LAST
     LIMIT 1
   ) lot ON true`;
+}
 
 const PROPERTY_DETAIL_COLS = `
             p.taxes_owed AS property_taxes_owed,
@@ -72,12 +80,16 @@ export async function listProperties(filters: {
   page?: number;
   pageSize?: number;
   visibleOnly?: boolean;
+  upcomingOnly?: boolean;
 }): Promise<{ items: PropertyRecord[]; total: number }> {
   const where: string[] = [];
   const params: unknown[] = [];
   let i = 1;
   if (filters.visibleOnly) {
     where.push(`p.is_visible = true`);
+  }
+  if (filters.upcomingOnly) {
+    where.push(`lot.lot_id IS NOT NULL`);
   }
   if (filters.state) {
     where.push(`p.state = $${i++}`);
@@ -102,7 +114,9 @@ export async function listProperties(filters: {
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const { rows: countRows } = await getPool().query(
-    `SELECT count(*)::int AS c FROM properties p ${whereSql}`,
+    `SELECT count(*)::int AS c FROM properties p
+     ${filters.upcomingOnly ? propertyJoins(true) : ""}
+     ${whereSql}`,
     params,
   );
   const total = countRows[0].c;
@@ -114,7 +128,7 @@ export async function listProperties(filters: {
             lot.auction_id, lot.auction_status, lot.auction_starts_at,
             ${PROPERTY_DETAIL_COLS}
      FROM properties p
-     ${PROPERTY_JOINS}
+     ${propertyJoins(filters.upcomingOnly)}
      ${whereSql}
      ORDER BY j.name NULLS LAST, p.created_at DESC
      LIMIT $${i++} OFFSET $${i++}`,
@@ -130,7 +144,7 @@ export async function getProperty(id: string, opts: { publicOnly?: boolean } = {
             lot.auction_id, lot.auction_status, lot.auction_starts_at,
             ${PROPERTY_DETAIL_COLS}
      FROM properties p
-     ${PROPERTY_JOINS}
+     ${propertyJoins()}
      WHERE p.id = $1${opts.publicOnly ? " AND p.is_visible = true" : ""}`,
     [id],
   );

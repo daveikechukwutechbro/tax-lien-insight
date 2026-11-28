@@ -59,17 +59,17 @@ function RatesPage() {
     <main className="bg-background pb-20">
       <PageSeo title={seoTitle} description={seoDescription} />
       <section className="border-b border-hairline bg-navy text-primary-foreground">
-        <div className="container-tight py-14">
+        <div className="container-tight py-8 sm:py-10 lg:py-14">
           <div className="flex items-center gap-2 text-gold">
             <Percent className="size-5" />
             <span className="text-xs uppercase tracking-[0.24em]">{eyebrow}</span>
           </div>
-          <h1 className="mt-3 font-display text-4xl font-600">{title}</h1>
+          <h1 className="mt-3 font-display text-3xl font-600 sm:text-4xl">{title}</h1>
           <p className="mt-2 max-w-2xl text-primary-foreground/80">{subtitle}</p>
         </div>
       </section>
 
-      <section className="container-tight py-10">
+      <section className="container-tight py-6 sm:py-8 lg:py-10">
         <div className="grid gap-4 sm:grid-cols-3">
           <StatCard
             icon={<TrendingUp className="size-5" />}
@@ -88,13 +88,13 @@ function RatesPage() {
           />
         </div>
 
-        <div className="mt-8 overflow-hidden rounded-xl border border-hairline bg-surface">
-          <div className="grid grid-cols-[1fr_5.5rem_9.5rem_5.5rem_1fr] gap-x-3 border-b border-hairline bg-navy/[0.03] px-4 py-3 text-xs font-600 uppercase tracking-[0.14em] text-ink-muted sm:grid-cols-[1fr_5.5rem_11rem_6rem_1.5fr]">
+        <div className="mt-6 overflow-x-auto rounded-xl border border-hairline bg-surface sm:mt-8">
+          <div className="grid min-w-[720px] grid-cols-[1fr_5.5rem_11rem_6rem_1.5fr] gap-x-3 border-b border-hairline bg-navy/[0.03] px-4 py-3 text-xs font-600 uppercase tracking-[0.14em] text-ink-muted">
             <div>State</div>
             <div>Model</div>
-            <div className="hidden sm:block">Max investor rate</div>
+            <div>Max investor rate</div>
             <div>How set</div>
-            <div className="hidden sm:block">Minimum / Notes</div>
+            <div>Minimum / Notes</div>
           </div>
           <div className="divide-y divide-hairline">
             {stateRates.map((s, i) => {
@@ -102,7 +102,7 @@ function RatesPage() {
               return (
                 <div
                   key={`${s.state}-${i}`}
-                  className="grid grid-cols-[1fr_5.5rem_9.5rem_5.5rem_1fr] items-center gap-x-3 px-4 py-3 text-sm sm:grid-cols-[1fr_5.5rem_11rem_6rem_1.5fr]"
+                  className="grid min-w-[720px] grid-cols-[1fr_5.5rem_11rem_6rem_1.5fr] items-center gap-x-3 px-4 py-3 text-sm"
                 >
                   <div className="font-600 text-navy">{s.state}</div>
                   <div>
@@ -110,9 +110,9 @@ function RatesPage() {
                       {badge.label}
                     </span>
                   </div>
-                  <div className="hidden font-600 text-ink sm:block">{s.rate}</div>
+                  <div className="font-600 text-ink">{s.rate}</div>
                   <div className="text-xs text-ink sm:text-sm">{s.how}</div>
-                  <div className="hidden text-xs text-ink-muted sm:block">
+                  <div className="text-xs text-ink-muted">
                     {s.min}
                     {s.note ? <span className="mt-0.5 block leading-snug text-ink-muted/80">{s.note}</span> : null}
                   </div>

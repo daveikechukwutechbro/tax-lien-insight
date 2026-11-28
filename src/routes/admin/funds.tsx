@@ -55,11 +55,11 @@ function AdminFunds() {
           <option value="all">All</option>
         </select>
       </div>
-      <div className="mt-6 overflow-hidden rounded-xl border border-hairline bg-surface">
+      <div className="mt-6 overflow-x-auto rounded-xl border border-hairline bg-surface">
         {rows.length === 0 ? (
           <p className="p-8 text-center text-sm text-ink-muted">Nothing to review.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[860px] text-sm">
             <thead className="border-b border-hairline bg-surface-alt text-left text-xs uppercase tracking-wider text-ink-muted">
               <tr>
                 <th className="px-4 py-2">Date</th>

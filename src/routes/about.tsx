@@ -54,7 +54,7 @@ function AboutPage() {
               <Building2 className="size-3.5" />
               {eyebrow}
             </div>
-            <h1 className="mt-4 font-display text-4xl font-600 text-navy sm:text-5xl">
+            <h1 className="mt-3 font-display text-3xl font-600 text-navy sm:mt-4 sm:text-4xl lg:text-5xl">
               {title}
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-8 text-ink-muted">{intro}</p>
@@ -62,7 +62,7 @@ function AboutPage() {
         </section>
 
         {/* Stats band */}
-        <section className="rounded-2xl border border-hairline bg-surface p-8">
+        <section className="rounded-2xl border border-hairline bg-surface p-5 sm:p-6 lg:p-8">
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             {stats.map((s) => (
               <div key={s.label} className="text-center">
@@ -94,7 +94,7 @@ function AboutPage() {
         </section>
 
         {/* Why this matters */}
-        <section className="mt-20 rounded-2xl border border-gold-soft bg-gold-soft/30 p-8 sm:p-12">
+        <section className="mt-10 rounded-2xl border border-gold-soft bg-gold-soft/30 p-5 sm:mt-14 sm:p-8 lg:mt-20 lg:p-12">
           <h2 className="font-display text-3xl font-600 text-navy">{whyTitle}</h2>
           <div className="mt-5 max-w-2xl space-y-4 text-ink leading-7">
             {whyBodies.map((p, i) => (

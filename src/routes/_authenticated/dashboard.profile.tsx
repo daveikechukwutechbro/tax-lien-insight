@@ -138,8 +138,8 @@ function Profile() {
         subtitle="Manage your personal information, photo, and address."
       />
 
-      <div className="mt-6 rounded-xl border border-hairline bg-surface p-5">
-        <div className="flex items-center gap-4">
+      <div className="mt-4 rounded-xl border border-hairline bg-surface p-3 sm:mt-6 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
           {avatar ? (
             <img src={avatar} alt="Profile" className="size-20 rounded-full object-cover" />
           ) : (
@@ -169,10 +169,10 @@ function Profile() {
             <input id="avatar-input" type="file" accept="image/*" className="hidden" onChange={pickPhoto} />
           </div>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">JPEG or PNG up to 2 MB. Photo is stored on your account.</p>
+        <p className="mt-2 text-xs leading-relaxed text-ink-muted">JPEG or PNG up to 2 MB. Photo is stored on your account.</p>
       </div>
 
-      <form onSubmit={save} className="mt-4 grid gap-3 rounded-xl border border-hairline bg-surface p-5 sm:grid-cols-2">
+      <form onSubmit={save} className="mt-4 grid gap-3 rounded-xl border border-hairline bg-surface p-3 sm:grid-cols-2 sm:p-5">
         <label className="text-sm">Full name
           <input value={name} onChange={(e) => setName(e.target.value)} className="input mt-1" />
         </label>
@@ -199,7 +199,7 @@ function Profile() {
         <label className="text-sm">Postal code
           <input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} className="input mt-1" />
         </label>
-        <div className="flex items-end justify-between gap-3 sm:col-span-2">
+        <div className="flex flex-col items-stretch gap-3 sm:col-span-2 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-center gap-2 rounded-lg bg-surface-alt px-3 py-2">
             {kycStatus === "verified" ? (
               <>
@@ -216,7 +216,7 @@ function Profile() {
               </>
             )}
           </div>
-          <button disabled={busy} className="rounded-md bg-navy px-5 py-2 text-sm font-600 text-primary-foreground disabled:opacity-60">
+          <button disabled={busy} className="rounded-md bg-navy px-5 py-2.5 text-sm font-600 text-primary-foreground disabled:opacity-60 sm:py-2">
             {busy ? "Saving…" : "Save changes"}
           </button>
         </div>

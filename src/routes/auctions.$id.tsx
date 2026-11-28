@@ -26,7 +26,9 @@ export const Route = createFileRoute("/auctions/$id")({
     return (
       <div className="container-tight py-20 text-center">
         <h1 className="font-display text-2xl text-navy">Couldn't load auction</h1>
-        <p className="mt-2 text-sm text-ink-muted">{error.message}</p>
+        <p className="mt-2 text-sm text-ink-muted">
+          {error instanceof Error ? error.message : "Please try again in a moment."}
+        </p>
         <div className="mt-4 flex justify-center gap-2">
           <button className="rounded bg-navy px-4 py-2 text-sm text-white" onClick={() => { router.invalidate(); reset(); }}>Retry</button>
           <SmartBackButton to="/auctions" className="rounded border border-hairline bg-surface px-4 py-2 text-sm text-navy hover:border-navy" />
@@ -59,7 +61,7 @@ function AuctionDetailPage() {
   const remaining = Math.max(0, target - now);
 
   return (
-    <div className="container-tight py-12">
+    <div className="container-tight py-6 sm:py-8 lg:py-10">
       <Link to="/auctions" className="text-sm text-ink-muted hover:text-navy">← All auctions</Link>
       <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div>
@@ -74,14 +76,15 @@ function AuctionDetailPage() {
               ) : (
                 <ul className="divide-y divide-hairline">
                   {a.liens.map((l) => (
-                    <li key={l.id} className="flex items-center gap-4 p-4">
-                      {l.property.image_url && <img src={l.property.image_url} alt="" className="size-16 rounded-md object-cover" />}
+                    <li key={l.id} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
+                      {l.property.image_url && <img src={l.property.image_url} alt="" className="size-12 shrink-0 rounded-md object-cover sm:size-16" />}
                       <div className="min-w-0 flex-1">
                         <Link to="/properties/$id" params={{ id: l.property.id }} search={{ lot: l.id, auction: a.id }} className="font-600 text-navy hover:underline">{l.property.address}</Link>
-                        <div className="text-xs text-ink-muted">{l.property.city}, {l.property.state} {l.property.zip} · Parcel {l.property.parcel_id ?? "—"}</div>
+                        <div className="mt-0.5 text-xs leading-relaxed text-ink-muted">{l.property.city}, {l.property.state} {l.property.zip} · Parcel {l.property.parcel_id ?? "—"}</div>
+                        <div className="mt-1 flex gap-3 text-xs sm:hidden"><span className="text-ink-muted">Taxes <strong className="ml-1 text-navy tabular-nums">{fmt$(l.taxes_owed)}</strong></span><span className="text-ink-muted">Rate <strong className="ml-1 text-navy tabular-nums">{(l.current_rate ?? l.starting_rate).toFixed(2)}%</strong></span></div>
                       </div>
-                      <div className="text-sm text-right"><div className="text-xs text-ink-muted">Taxes</div><div className="font-600">{fmt$(l.taxes_owed)}</div></div>
-                      <div className="text-sm text-right"><div className="text-xs text-ink-muted">Rate</div><div className="font-600">{(l.current_rate ?? l.starting_rate).toFixed(2)}%</div></div>
+                      <div className="hidden shrink-0 text-right text-sm sm:block"><div className="text-xs text-ink-muted">Taxes</div><div className="font-600 tabular-nums">{fmt$(l.taxes_owed)}</div></div>
+                      <div className="hidden shrink-0 text-right text-sm sm:block"><div className="text-xs text-ink-muted">Rate</div><div className="font-600 tabular-nums">{(l.current_rate ?? l.starting_rate).toFixed(2)}%</div></div>
                     </li>
                   ))}
                 </ul>

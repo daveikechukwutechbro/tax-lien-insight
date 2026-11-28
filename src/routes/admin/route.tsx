@@ -131,7 +131,7 @@ function AdminShell() {
       </Sheet>
 
       {/* Top bar */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-hairline bg-surface/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface/80 lg:pl-6">
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-hairline bg-surface/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface/80 lg:ml-[236px] lg:px-6">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setMenuOpen(true)}

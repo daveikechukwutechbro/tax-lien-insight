@@ -355,12 +355,17 @@ export function createApp(): Hono {
 
   // ---- Properties ----
   app.get("/api/v1/properties", async (c) => {
+    const page = Math.max(1, Number(c.req.query("page")) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(c.req.query("pageSize")) || 20));
     const items = await listProperties({
       state: c.req.query("state") ?? undefined,
       city: c.req.query("city") ?? undefined,
       type: c.req.query("type") ?? undefined,
       search: c.req.query("search") ?? undefined,
       jurisdictionId: c.req.query("jurisdictionId") ?? undefined,
+      page,
+      pageSize,
+      upcomingOnly: c.req.query("upcomingOnly") === "1",
       visibleOnly: true,
     });
     return c.json(json(items.items, { total: items.total }));

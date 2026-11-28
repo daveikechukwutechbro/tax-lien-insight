@@ -100,21 +100,21 @@ export function SiteHeader() {
           </div>
         </div>
       )}
-      <div className="container-tight flex h-14 items-center gap-3 sm:gap-4 md:h-16 lg:gap-8">
-        <Link to={user ? "/dashboard" : "/"} className="flex shrink-0 items-center gap-2.5">
+      <div className="container-tight flex h-14 items-center gap-2 sm:gap-4 md:h-16 lg:gap-8">
+        <Link to={user ? "/dashboard" : "/"} className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
           {logo ? (
             <img
               src={logo}
               alt={siteName}
-              className="h-8 w-auto max-w-[150px] object-contain md:h-9"
+              className="h-8 w-auto max-w-[120px] object-contain sm:max-w-[150px] md:h-9"
             />
           ) : (
-            <span className="grid size-9 place-items-center rounded-md bg-navy text-gold">
+            <span className="hidden size-9 place-items-center rounded-md bg-navy text-gold sm:grid">
               <Landmark className="size-5" strokeWidth={2.25} />
             </span>
           )}
           <span className="flex flex-col leading-none">
-            <span className="font-display text-[15px] font-700 tracking-tight text-navy">
+            <span className="max-w-[100px] truncate font-display text-[14px] font-700 tracking-tight text-navy sm:max-w-none sm:text-[15px]">
               <BrandName name={siteName} />
             </span>
             <span className="mt-0.5 hidden text-[9px] font-600 uppercase tracking-[0.28em] text-ink-muted sm:block">
@@ -207,7 +207,7 @@ export function SiteHeader() {
           </Sheet>
         </div>
 
-        <div className="ml-auto flex items-center gap-2 sm:gap-3 lg:gap-5">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-3 lg:gap-5">
           {loading ? null : user ? (
             <>
               <Link
@@ -257,7 +257,7 @@ export function SiteHeader() {
               <Link
                 to="/auth"
                 search={{ mode: "signup" }}
-                className="inline-flex h-10 whitespace-nowrap items-center rounded-md bg-gold px-3 text-xs font-600 text-navy shadow-sm transition-colors hover:bg-gold-soft sm:text-sm sm:px-4"
+                className="inline-flex h-10 whitespace-nowrap items-center rounded-md bg-gold px-2.5 text-xs font-600 text-navy shadow-sm transition-colors hover:bg-gold-soft sm:px-4 sm:text-sm"
               >
                 <span className="sm:hidden">Sign Up</span>
                 <span className="hidden sm:inline">Create Account</span>

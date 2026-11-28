@@ -3,7 +3,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash2, ChevronUp, ChevronDown, RotateCcw, Eye, Upload, X } from "lucide-react";
-import { getAdminSiteContent, saveAdminSiteContent, type SiteContentSlug } from "@/lib/backend";
+import {
+  getAdminAuctions,
+  getAdminSiteContent,
+  getAuctionLots,
+  saveAdminSiteContent,
+  type SiteContentSlug,
+} from "@/lib/backend";
 import { fileToDataUrl } from "@/lib/image-upload";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
@@ -50,7 +56,11 @@ function PagesEditor() {
         title="Page Content"
         description="Edit the copy shown on the public site. Changes appear immediately once saved."
         actions={
-          <Button variant="outline" size="sm" onClick={() => nav({ to: "/admin/content/settings" })}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => nav({ to: "/admin/content/settings" })}
+          >
             Site settings
           </Button>
         }
@@ -86,7 +96,13 @@ function PagesEditor() {
   );
 }
 
-export function PageForm({ slug, saved }: { slug: SiteContentSlug; saved?: Record<string, unknown> }) {
+export function PageForm({
+  slug,
+  saved,
+}: {
+  slug: SiteContentSlug;
+  saved?: Record<string, unknown>;
+}) {
   const qc = useQueryClient();
   const schema = SITE_CONTENT_SCHEMAS.find((s) => s.slug === slug)!;
   const defaults = SITE_CONTENT_DEFAULTS[slug] as unknown as Record<string, unknown>;
@@ -166,8 +182,96 @@ export function PageForm({ slug, saved }: { slug: SiteContentSlug; saved?: Recor
             onChange={(v) => set(field.key, v)}
           />
         ))}
+        {slug === "home" && (
+          <FeaturedPropertySelect
+            value={typeof draft.featuredLotId === "string" ? draft.featuredLotId : ""}
+            onChange={(value) => set("featuredLotId", value)}
+          />
+        )}
       </div>
     </form>
+  );
+}
+
+type FeaturedPropertyOption = { value: string; label: string };
+
+function FeaturedPropertySelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const {
+    data = [],
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ["admin", "featured-property-options"],
+    queryFn: async (): Promise<FeaturedPropertyOption[]> => {
+      const auctions = await getAdminAuctions();
+      const eligible = auctions.filter((auction) =>
+        ["scheduled", "registration_open", "registration_closed", "live"].includes(auction.state),
+      );
+      const lotsByAuction = await Promise.all(
+        eligible.map(async (auction) => ({
+          auction,
+          lots: await getAuctionLots(auction.id),
+        })),
+      );
+      return lotsByAuction.flatMap(({ auction, lots }) =>
+        lots
+          .filter(
+            (lot) =>
+              lot.property_id &&
+              lot.is_visible &&
+              !["cancelled", "withdrawn", "archived"].includes(lot.status),
+          )
+          .map((lot) => ({
+            value: lot.id,
+            label: `${auction.title} — ${lot.address ?? "Property"}${
+              lot.city ? `, ${lot.city}` : ""
+            }${lot.state ? `, ${lot.state}` : ""}`,
+          })),
+      );
+    },
+  });
+  const hasSavedOption = data.some((option) => option.value === value);
+
+  return (
+    <div>
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-500 text-ink">Featured homepage property</span>
+        <span className="text-xs leading-relaxed text-ink-muted">
+          Choose a visible property from an upcoming or live auction. If it becomes ineligible, the
+          featured section is hidden automatically; the regular upcoming list remains.
+        </span>
+      </div>
+      <select
+        className="mt-2 w-full rounded-md border border-hairline bg-background px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={isLoading || isError}
+      >
+        <option value="">No featured property</option>
+        {value && !hasSavedOption && (
+          <option value={value}>Previously selected property is no longer eligible</option>
+        )}
+        {data.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {isLoading && <p className="mt-1.5 text-xs text-ink-muted">Loading eligible properties…</p>}
+      {isError && (
+        <p className="mt-1.5 text-xs text-destructive">
+          Couldn’t load auction properties:{" "}
+          {error instanceof Error ? error.message : "Please try again."}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -203,7 +307,9 @@ function FieldEditor({
                 src={src}
                 alt={field.label}
                 className={
-                  field.key === "favicon" ? "size-8 object-contain" : "max-h-10 max-w-24 object-contain"
+                  field.key === "favicon"
+                    ? "size-8 object-contain"
+                    : "max-h-10 max-w-24 object-contain"
                 }
               />
             ) : (
@@ -308,10 +414,7 @@ function FieldEditor({
                   >
                     <ChevronDown className="size-3.5" />
                   </IconBtn>
-                  <IconBtn
-                    onClick={() => replace(items.filter((_, k) => k !== i))}
-                    label="Remove"
-                  >
+                  <IconBtn onClick={() => replace(items.filter((_, k) => k !== i))} label="Remove">
                     <Trash2 className="size-3.5" />
                   </IconBtn>
                 </div>

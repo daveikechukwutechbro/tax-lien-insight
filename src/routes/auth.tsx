@@ -80,8 +80,8 @@ function AuthPage() {
   }
 
   return (
-    <div className="container-tight grid place-items-center py-16">
-      <div className="w-full max-w-md rounded-xl border border-hairline bg-surface p-8 shadow-sm">
+    <div className="container-tight grid place-items-center py-8 sm:py-12 lg:py-16">
+      <div className="w-full max-w-md rounded-xl border border-hairline bg-surface p-5 shadow-sm sm:p-6 lg:p-8">
         <h1 className="font-display text-2xl font-600 text-navy">
           {isSignup ? "Create your bidder account" : "Log in to bid"}
         </h1>

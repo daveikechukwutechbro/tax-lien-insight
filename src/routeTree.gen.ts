@@ -63,6 +63,7 @@ import { Route as AuthenticatedDashboardWatchedRouteImport } from './routes/_aut
 import { Route as AuthenticatedDashboardWonRouteImport } from './routes/_authenticated/dashboard.won'
 import { Route as AdminContentPagesRouteImport } from './routes/admin/content/pages'
 import { Route as AdminContentSettingsRouteImport } from './routes/admin/content/settings'
+import { Route as StatesStateCountyRouteImport } from './routes/states.$state.$county'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -349,6 +350,11 @@ const AdminContentSettingsRoute = AdminContentSettingsRouteImport.update({
   path: '/content/settings',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const StatesStateCountyRoute = StatesStateCountyRouteImport.update({
+  id: '/$county',
+  path: '/$county',
+  getParentRoute: () => StatesStateRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -384,7 +390,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/auctions/$id': typeof AuctionsIdRoute
   '/properties/$id': typeof PropertiesIdRoute
-  '/states/$state': typeof StatesStateRoute
+  '/states/$state': typeof StatesStateRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/dashboard/activity': typeof AuthenticatedDashboardActivityRoute
   '/dashboard/bids': typeof AuthenticatedDashboardBidsRoute
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/won': typeof AuthenticatedDashboardWonRoute
   '/admin/content/pages': typeof AdminContentPagesRoute
   '/admin/content/settings': typeof AdminContentSettingsRoute
+  '/states/$state/$county': typeof StatesStateCountyRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRoutesByTo {
@@ -437,7 +444,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/auctions/$id': typeof AuctionsIdRoute
   '/properties/$id': typeof PropertiesIdRoute
-  '/states/$state': typeof StatesStateRoute
+  '/states/$state': typeof StatesStateRouteWithChildren
   '/admin': typeof AdminIndexRoute
   '/dashboard/activity': typeof AuthenticatedDashboardActivityRoute
   '/dashboard/bids': typeof AuthenticatedDashboardBidsRoute
@@ -456,6 +463,7 @@ export interface FileRoutesByTo {
   '/dashboard/won': typeof AuthenticatedDashboardWonRoute
   '/admin/content/pages': typeof AdminContentPagesRoute
   '/admin/content/settings': typeof AdminContentSettingsRoute
+  '/states/$state/$county': typeof StatesStateCountyRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRoutesById {
@@ -494,7 +502,7 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRoute
   '/auctions/$id': typeof AuctionsIdRoute
   '/properties/$id': typeof PropertiesIdRoute
-  '/states/$state': typeof StatesStateRoute
+  '/states/$state': typeof StatesStateRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/_authenticated/dashboard/activity': typeof AuthenticatedDashboardActivityRoute
   '/_authenticated/dashboard/bids': typeof AuthenticatedDashboardBidsRoute
@@ -513,6 +521,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/won': typeof AuthenticatedDashboardWonRoute
   '/admin/content/pages': typeof AdminContentPagesRoute
   '/admin/content/settings': typeof AdminContentSettingsRoute
+  '/states/$state/$county': typeof StatesStateCountyRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
 }
 export interface FileRouteTypes {
@@ -570,6 +579,7 @@ export interface FileRouteTypes {
     | '/dashboard/won'
     | '/admin/content/pages'
     | '/admin/content/settings'
+    | '/states/$state/$county'
     | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -623,6 +633,7 @@ export interface FileRouteTypes {
     | '/dashboard/won'
     | '/admin/content/pages'
     | '/admin/content/settings'
+    | '/states/$state/$county'
     | '/dashboard'
   id:
     | '__root__'
@@ -679,6 +690,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/won'
     | '/admin/content/pages'
     | '/admin/content/settings'
+    | '/states/$state/$county'
     | '/_authenticated/dashboard/'
   fileRoutesById: FileRoutesById
 }
@@ -1084,6 +1096,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminContentSettingsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/states/$state/$county': {
+      id: '/states/$state/$county'
+      path: '/$county'
+      fullPath: '/states/$state/$county'
+      preLoaderRoute: typeof StatesStateCountyRouteImport
+      parentRoute: typeof StatesStateRoute
+    }
   }
 }
 
@@ -1197,12 +1216,24 @@ const AuctionsRouteWithChildren = AuctionsRoute._addFileChildren(
   AuctionsRouteChildren,
 )
 
+interface StatesStateRouteChildren {
+  StatesStateCountyRoute: typeof StatesStateCountyRoute
+}
+
+const StatesStateRouteChildren: StatesStateRouteChildren = {
+  StatesStateCountyRoute: StatesStateCountyRoute,
+}
+
+const StatesStateRouteWithChildren = StatesStateRoute._addFileChildren(
+  StatesStateRouteChildren,
+)
+
 interface StatesRouteChildren {
-  StatesStateRoute: typeof StatesStateRoute
+  StatesStateRoute: typeof StatesStateRouteWithChildren
 }
 
 const StatesRouteChildren: StatesRouteChildren = {
-  StatesStateRoute: StatesStateRoute,
+  StatesStateRoute: StatesStateRouteWithChildren,
 }
 
 const StatesRouteWithChildren =

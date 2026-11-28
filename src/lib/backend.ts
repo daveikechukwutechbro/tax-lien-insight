@@ -2,7 +2,7 @@
 // All requests are same-origin (the Vercel proxy forwards /api/v1/* to the
 // Worker) so the session cookie flows automatically.
 
-import { request, AuthError, type BackendUser } from "@/lib/backend-auth";
+import { request, requestWithMeta, AuthError, type BackendUser } from "@/lib/backend-auth";
 
 export async function getMe(): Promise<BackendUser | null> {
   return request<BackendUser | null>("/api/v1/me").catch(() => null);
@@ -566,29 +566,80 @@ export type RawProperty = {
   propertyTaxYear?: number | null;
   propertyRedemptionMonths?: number | null;
 };
-export async function getProperty(id: string): Promise<RawProperty> {
-  return request<RawProperty>(`/api/v1/properties/${id}`);
-}
 
-export async function getProperties(filters: {
+export type PropertyFilters = {
   search?: string;
   type?: string;
   jurisdictionId?: string;
   state?: string;
   city?: string;
+  page?: number;
   pageSize?: number;
-} = {}): Promise<RawProperty[]> {
+  upcomingOnly?: boolean;
+};
+
+function propertySearchParams(filters: PropertyFilters): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(filters)) {
-    if (v != null && v !== "") qs.set(k, String(v));
+    if (v != null && v !== "" && v !== false) {
+      qs.set(k, k === "upcomingOnly" ? "1" : String(v));
+    }
   }
+  return qs.toString();
+}
+
+export async function getProperty(id: string): Promise<RawProperty> {
+  return request<RawProperty>(`/api/v1/properties/${id}`);
+}
+
+export async function getProperties(filters: PropertyFilters = {}): Promise<RawProperty[]> {
+  const qs = propertySearchParams(filters);
   const data = await request<RawProperty[]>(
-    `/api/v1/properties${qs.toString() ? `?${qs.toString()}` : ""}`,
+    `/api/v1/properties${qs ? `?${qs}` : ""}`,
   );
   return data ?? [];
 }
 
-export type County = { id: string; name: string; stateId: string | null; stateCode: string | null; jurisdictionType: string };
+export async function getPropertiesPage(
+  filters: PropertyFilters = {},
+): Promise<{ items: RawProperty[]; total: number }> {
+  const qs = propertySearchParams(filters);
+  const response = await requestWithMeta<RawProperty[]>(
+    `/api/v1/properties${qs ? `?${qs}` : ""}`,
+  );
+  const total = Number(response.meta.total);
+  return {
+    items: response.data ?? [],
+    total: Number.isFinite(total) ? total : response.data?.length ?? 0,
+  };
+}
+
+export type PublicState = {
+  id: string;
+  code: string;
+  name: string;
+  countryCode: string;
+};
+
+export async function getStates(): Promise<PublicState[]> {
+  const rows = await request<Array<Record<string, unknown>>>("/api/v1/states");
+  return (rows ?? []).map((r) => ({
+    id: String(r.id),
+    code: String(r.code),
+    name: String(r.name),
+    countryCode: String(r.country_code ?? "US"),
+  }));
+}
+
+export type County = {
+  id: string;
+  name: string;
+  stateId: string | null;
+  stateCode: string | null;
+  jurisdictionType: string;
+  status: string;
+};
+
 export async function getCounties(): Promise<County[]> {
   const rows = await request<Array<Record<string, unknown>>>(`/api/v1/jurisdictions`);
   return (rows ?? [])
@@ -599,6 +650,7 @@ export async function getCounties(): Promise<County[]> {
       stateId: (r.state_id as string) ?? null,
       stateCode: (r.state_code as string) ?? null,
       jurisdictionType: (r.jurisdiction_type as string) ?? "county",
+      status: (r.status as string) ?? "active",
     }))
     .sort((a, b) => `${a.stateCode ?? ""} ${a.name}`.localeCompare(`${b.stateCode ?? ""} ${b.name}`));
 }

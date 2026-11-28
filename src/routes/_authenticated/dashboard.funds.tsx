@@ -183,10 +183,10 @@ function FundsPage() {
     <div>
       {/* Page intro */}
       <div>
-        <h1 className="font-display text-3xl font-600 text-navy lg:text-4xl">Add Funds</h1>
+        <h1 className="font-display text-2xl font-600 text-navy sm:text-3xl lg:text-4xl">Add Funds</h1>
         <p className="mt-1 text-[15px] text-ink-muted">Securely fund your investment account.</p>
 
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-hairline bg-surface p-4">
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-hairline bg-surface p-3 sm:mt-4 sm:p-4">
           <div>
             <div className="text-[11px] font-500 uppercase tracking-wider text-ink-muted">Available Balance</div>
             <div className="mt-0.5 font-display text-2xl font-600 text-success tabular-nums">{fmt(funds?.available ?? 0)}</div>
@@ -217,12 +217,12 @@ function FundsPage() {
         </details>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_280px]">
+      <div className="mt-5 grid gap-5 sm:mt-6 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0">
           {/* 1. method */}
           <h2 className="font-display text-lg font-600 text-navy">Choose Funding Method</h2>
           <p className="mt-1 text-sm text-ink-muted">Select how you'd like to fund your account.</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <button
               type="button"
               onClick={() => { setMethod("usdc"); setDeposit(null); }}
@@ -342,7 +342,7 @@ function FundsPage() {
           {/* 3. network */}
           <h2 className="mt-6 font-display text-lg font-600 text-navy">Select Network</h2>
           <p className="mt-1 text-sm text-ink-muted">Choose the supported blockchain network.</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {NETWORKS.map((n) => {
               const active = n.key === network;
               return (

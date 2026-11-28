@@ -13,14 +13,43 @@ export const Route = createFileRoute("/states/$state")({
       { name: "description", content: `Counties and tax lien auctions in ${params.state}.` },
     ],
   }),
-  loader: ({ context, params }) => loaderPrefetch(() => context.queryClient.ensureQueryData(stateDetailQuery(params.state)))(),
+  loader: ({ context, params }) =>
+    loaderPrefetch(() => context.queryClient.ensureQueryData(stateDetailQuery(params.state)))(),
   component: StateDetailPage,
-  errorComponent: ({ error, reset }) => {
-    const router = useRouter();
-    return (<div className="container-tight py-20 text-center"><h1 className="font-display text-2xl text-navy">Couldn't load state</h1><p className="mt-2 text-sm text-ink-muted">{error.message}</p><button className="mt-4 rounded bg-navy px-4 py-2 text-sm text-white" onClick={() => { router.invalidate(); reset(); }}>Retry</button></div>);
-  },
+  errorComponent: ({ error, reset }) => (
+    <StateLoadError title="Couldn't load state" error={error} reset={reset} />
+  ),
   notFoundComponent: () => <div className="container-tight py-20">State not found.</div>,
 });
+
+function StateLoadError({
+  title,
+  error,
+  reset,
+}: {
+  title: string;
+  error: unknown;
+  reset: () => void;
+}) {
+  const router = useRouter();
+  return (
+    <div className="container-tight py-20 text-center">
+      <h1 className="font-display text-2xl text-navy">{title}</h1>
+      <p className="mt-2 text-sm text-ink-muted">
+        {error instanceof Error ? error.message : "Please try again in a moment."}
+      </p>
+      <button
+        className="mt-4 rounded bg-navy px-4 py-2 text-sm text-white"
+        onClick={() => {
+          router.invalidate();
+          reset();
+        }}
+      >
+        Retry
+      </button>
+    </div>
+  );
+}
 
 function StateDetailPage() {
   const { state } = Route.useParams();
@@ -28,29 +57,38 @@ function StateDetailPage() {
   if (data === undefined) return <PageSkeleton />;
   if (!data) return <div className="container-tight py-20">State not found.</div>;
   return (
-    <div className="container-tight py-12">
-      <Link to="/states" className="text-sm text-ink-muted hover:text-navy">← All states</Link>
-      <h1 className="mt-4 font-display text-3xl font-600 text-navy sm:text-4xl">{state}</h1>
-      <p className="text-sm text-ink-muted">{data.counties.length} participating counties</p>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+    <div className="container-tight py-6 sm:py-8 lg:py-12">
+      <Link to="/states" className="text-sm text-ink-muted hover:text-navy">
+        ← All states
+      </Link>
+      <h1 className="mt-3 font-display text-3xl font-600 text-navy sm:mt-4 sm:text-4xl">
+        {data.state}
+      </h1>
+      <p className="text-sm text-ink-muted">
+        Browse the counties with active tax lien listings in {data.state}.
+      </p>
+      <div className="mt-5 grid gap-3 sm:mt-7 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {data.counties.map((c) => (
-          <div key={c.id} className="rounded-xl border border-hairline bg-surface p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="font-display text-lg font-600 text-navy">{c.name} County</div>
-                <div className="text-xs text-ink-muted">{c.property_count} properties</div>
-              </div>
-              {c.next_auction ? (
-                <Link to="/auctions/$id" params={{ id: c.next_auction.id }} className="rounded bg-gold px-3 py-1 text-xs font-600 text-navy hover:bg-gold-soft">View auction</Link>
-              ) : (
-                <span className="rounded bg-ink-muted/10 px-2 py-0.5 text-xs text-ink-muted">No upcoming</span>
-              )}
+          <Link
+            key={c.id}
+            to="/states/$state/$county"
+            params={{ state: data.stateCode.toLowerCase(), county: c.id }}
+            className="group flex min-h-32 items-center justify-between gap-4 rounded-xl border border-hairline bg-surface p-4 transition-colors hover:border-navy hover:bg-navy/[0.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy sm:p-5"
+          >
+            <div className="min-w-0">
+              <div className="font-display text-lg font-600 text-navy">{c.name}</div>
+              <div className="mt-1 text-sm text-ink-muted">{data.stateCode}</div>
             </div>
-            {c.next_auction && (
-              <div className="mt-3 text-xs text-ink-muted">Next auction: {new Date(c.next_auction.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div>
-            )}
-          </div>
+            <span className="shrink-0 rounded-md bg-gold/20 px-3 py-2 text-xs font-600 text-navy transition-colors group-hover:bg-gold">
+              Browse properties
+            </span>
+          </Link>
         ))}
+        {data.counties.length === 0 && (
+          <p className="text-sm text-ink-muted">
+            No active counties are configured for this state yet.
+          </p>
+        )}
       </div>
     </div>
   );

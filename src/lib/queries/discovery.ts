@@ -1,6 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/firebase/client";
-import { getAuctions, getAuctionDetail, type AuctionApi } from "@/lib/backend";
+import {
+  getAuctions,
+  getAuctionDetail,
+  getCounties,
+  getPropertiesPage,
+  getStates,
+  type AuctionApi,
+  type County,
+  type PublicState,
+  type RawProperty,
+} from "@/lib/backend";
 import { readLocal, writeLocal } from "@/lib/local-cache";
 
 export type AuctionListRow = AuctionApi & {
@@ -97,92 +106,96 @@ export function auctionDetailQuery(id: string) {
 
 export type StateSummary = {
   state: string;
+  name: string;
   county_count: number;
-  property_count: number;
-  upcoming_auctions: number;
 };
 
 export const statesListQuery = queryOptions({
   queryKey: ["states", "list"],
-  placeholderData: (): StateSummary[] | undefined => readLocal<StateSummary[]>("states.list"),
   queryFn: async (): Promise<StateSummary[]> => {
-    const data = await fetchStateSummaries();
-    writeLocal("states.list", data);
-    return data;
+    const [states, counties] = await Promise.all([getStates(), getCounties()]);
+    return states
+      .filter((state) => state.countryCode === "US")
+      .map((state) => ({
+        state: state.code,
+        name: state.name,
+        county_count: counties.filter(
+          (county) => county.stateId === state.id && county.status === "active",
+        ).length,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   },
   staleTime: 60_000,
 });
 
-async function fetchStateSummaries(): Promise<StateSummary[]> {
-  try {
-    const { data: counties, error } = await supabase
-      .from("counties")
-      .select("id, state, properties(id), auctions(id, status)");
-    if (error) throw error;
-    const map = new Map<string, StateSummary>();
-    for (const c of counties ?? []) {
-      const s = map.get(c.state) ?? {
-        state: c.state,
-        county_count: 0,
-        property_count: 0,
-        upcoming_auctions: 0,
-      };
-      s.county_count += 1;
-      s.property_count += ((c.properties ?? []) as unknown[]).length;
-      s.upcoming_auctions += ((c.auctions ?? []) as { status: string }[]).filter(
-        (a) => a.status === "scheduled" || a.status === "live",
-      ).length;
-      map.set(c.state, s);
-    }
-    return Array.from(map.values()).sort((a, b) => a.state.localeCompare(b.state));
-  } catch {
-    return [];
-  }
-}
-
 export type StateDetail = {
   state: string;
-  counties: {
-    id: string;
-    name: string;
-    property_count: number;
-    next_auction: { id: string; starts_at: string; status: string } | null;
-  }[];
+  stateCode: string;
+  counties: County[];
 };
 
 export function stateDetailQuery(state: string) {
-  const key = `state.${state}`;
   return queryOptions({
     queryKey: ["states", "detail", state],
-    placeholderData: (): StateDetail | null | undefined => readLocal<StateDetail>(key) ?? null,
     queryFn: async (): Promise<StateDetail | null> => {
-      try {
-        const { data, error } = await supabase
-          .from("counties")
-          .select("id, name, state, properties(id), auctions(id, starts_at, status)")
-          .eq("state", state)
-          .order("name");
-        if (error) throw error;
-        if (!data || data.length === 0) return null;
-        const detail: StateDetail = {
-          state,
-          counties: data.map((c) => {
-            const auctions = ((c.auctions ?? []) as { id: string; starts_at: string; status: string }[])
-              .filter((a) => a.status === "scheduled" || a.status === "live")
-              .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-            return {
-              id: c.id,
-              name: c.name,
-              property_count: ((c.properties ?? []) as unknown[]).length,
-              next_auction: auctions[0] ?? null,
-            };
-          }),
-        };
-        writeLocal(key, detail);
-        return detail;
-      } catch {
-        return null;
-      }
+      const [states, counties] = await Promise.all([getStates(), getCounties()]);
+      const selectedState = findState(states, state);
+      if (!selectedState) return null;
+      return {
+        state: selectedState.name,
+        stateCode: selectedState.code,
+        counties: counties
+          .filter(
+            (county) =>
+              county.stateId === selectedState.id && county.status === "active",
+          )
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      };
     },
   });
+}
+
+export type CountyPropertiesPage = {
+  state: PublicState;
+  county: County;
+  items: RawProperty[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export function countyPropertiesQuery(stateCode: string, countyId: string, page: number) {
+  const pageSize = 12;
+  return queryOptions({
+    queryKey: ["states", "county-properties", stateCode, countyId, page],
+    queryFn: async (): Promise<CountyPropertiesPage | null> => {
+      const [states, counties, properties] = await Promise.all([
+        getStates(),
+        getCounties(),
+        getPropertiesPage({
+          jurisdictionId: countyId,
+          upcomingOnly: true,
+          page,
+          pageSize,
+        }),
+      ]);
+      const state = findState(states, stateCode);
+      const county = counties.find(
+        (item) =>
+          item.id === countyId &&
+          item.stateId === state?.id &&
+          item.status === "active",
+      );
+      if (!state || !county) return null;
+      return { state, county, ...properties, page, pageSize };
+    },
+  });
+}
+
+function findState(states: PublicState[], value: string): PublicState | undefined {
+  const normalized = value.trim().toLowerCase();
+  return states.find(
+    (state) =>
+      state.code.toLowerCase() === normalized || state.name.toLowerCase() === normalized,
+  );
 }

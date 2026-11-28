@@ -26,7 +26,7 @@ export function MobileBottomNav({ onMore, moreOpen }: { onMore: () => void; more
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label="Primary"
     >
-      <div className="grid h-14 grid-cols-4">
+      <div className="grid h-[56px] grid-cols-4">
         {Object.entries(GROUPS).map(([key, { label, icon: Icon }]) => {
           const active = activeKey === key;
           return (

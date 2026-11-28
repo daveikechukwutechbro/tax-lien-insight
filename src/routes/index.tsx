@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { scheduledAuctionQuery, type ScheduledPropertyRow } from "@/lib/queries/auctions";
+import { propertyDetailQuery } from "@/lib/queries/property-detail";
 import { loaderPrefetch } from "@/lib/queries/prefetch";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useSession } from "@/hooks/use-session";
@@ -99,7 +100,9 @@ export const Route = createFileRoute("/")({
   errorComponent: ({ error }) => (
     <div className="container-tight py-20 text-center">
       <h1 className="font-display text-2xl font-600 text-navy">We couldn't load auctions</h1>
-      <p className="mt-2 text-sm text-ink-muted">{error.message}</p>
+      <p className="mt-2 text-sm text-ink-muted">
+        {error instanceof Error ? error.message : "Please try again in a moment."}
+      </p>
     </div>
   ),
   notFoundComponent: () => (
@@ -110,20 +113,22 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const { data, isPending, isError, refetch } = useQuery(scheduledAuctionQuery);
+  const { data, isPending, isError, error, refetch } = useQuery(scheduledAuctionQuery);
   const content = useSiteContent("home");
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
 
   if (isPending && !data) return <PageSkeleton rows={6} />;
 
-  if (isError && !data) {
+  if (isError) {
     return (
       <div className="container-tight py-20 text-center">
         <h1 className="font-display text-2xl font-600 text-navy">
           We couldn't load upcoming auctions
         </h1>
         <p className="mt-2 text-sm text-ink-muted">
-          Something went wrong on our end. Try again in a moment.
+          {error instanceof Error
+            ? error.message
+            : "We couldn't reach the auction service. Try again in a moment."}
         </p>
         <button
           type="button"
@@ -139,6 +144,10 @@ function HomePage() {
   if (!data) return <PageSkeleton rows={6} />;
   const auctionDate = data.nextStartsAt ? new Date(data.nextStartsAt) : null;
   const properties = applyFilters(data.properties, filters);
+  const featuredProperty =
+    typeof content.featuredLotId === "string"
+      ? data.properties.find((property) => property.lien_id === content.featuredLotId)
+      : undefined;
   const filtersActive =
     filters.search.trim() !== "" ||
     filters.county !== "" ||
@@ -160,8 +169,16 @@ function HomePage() {
             totalCounties={data.totalCounties}
             totalTaxesOwed={data.totalTaxesOwed}
             auctionDate={auctionDate}
+            statOverrides={{
+              properties: content.homeStatProperties,
+              counties: content.homeStatCounties,
+              taxesOwed: content.homeStatTaxesOwed,
+              auctionDate: content.homeStatAuctionDate,
+              registeredBidders: content.homeStatRegisteredBidders,
+            }}
           />
         )}
+        {featuredProperty && <FeaturedPropertyCard property={featuredProperty} />}
         {content.showFilterBar && (
           <FilterBar properties={data.properties} filters={filters} onChange={setFilters} />
         )}
@@ -169,6 +186,87 @@ function HomePage() {
         {content.showRegisterBanner && <RegisterBanner />}
       </div>
     </div>
+  );
+}
+
+function FeaturedPropertyCard({ property }: { property: ScheduledPropertyRow }) {
+  const { data } = useQuery(
+    propertyDetailQuery(property.property_id, {
+      lotId: property.lien_id,
+      auctionId: property.auction_id,
+    }),
+  );
+  const image = data?.image_url ?? property.image_url;
+  const gallery = [...new Set([image, ...(data?.gallery_urls ?? [])].filter(Boolean))] as string[];
+  const location = [property.city, property.state].filter(Boolean).join(", ");
+
+  return (
+    <section className="my-6 overflow-hidden rounded-xl border border-hairline bg-surface shadow-sm">
+      <div className="grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="relative min-h-52 bg-surface-alt md:min-h-72">
+          {gallery.length ? (
+            <img
+              src={gallery[0]}
+              alt={`Featured property at ${property.address}`}
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : (
+            <div className="absolute inset-0 grid place-items-center text-sm text-ink-muted">
+              Property media unavailable
+            </div>
+          )}
+          {data?.video_url && (
+            <video
+              src={data.video_url}
+              controls
+              preload="metadata"
+              className="absolute inset-0 size-full bg-black object-contain"
+              aria-label={`Video tour of ${property.address}`}
+            />
+          )}
+        </div>
+        <div className="flex flex-col justify-center p-4 sm:p-6 lg:p-8">
+          <div className="text-xs font-600 uppercase tracking-wider text-ink-muted">
+            Featured auction property
+          </div>
+          <h2 className="mt-2 font-display text-xl font-600 leading-tight text-navy sm:text-2xl">
+            {property.address}
+          </h2>
+          {location && <p className="mt-1 text-sm text-ink-muted">{location}</p>}
+          {property.description && (
+            <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-ink-muted">
+              {property.description}
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <span className="font-600 text-navy">
+              ${(property.taxes_owed / 100).toLocaleString("en-US")} taxes owed
+            </span>
+            <span className="text-ink-muted">{property.auction_title}</span>
+          </div>
+          <Link
+            to="/properties/$id"
+            params={{ id: property.property_id }}
+            search={{ lot: property.lien_id, auction: property.auction_id }}
+            className="mt-5 inline-flex min-h-11 w-fit items-center gap-2 rounded-md bg-navy px-4 py-2.5 text-sm font-600 text-primary-foreground transition-colors hover:bg-navy-deep"
+          >
+            View property details <ArrowRight className="size-4" />
+          </Link>
+        </div>
+      </div>
+      {gallery.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto border-t border-hairline p-3">
+          {gallery.slice(1).map((src) => (
+            <img
+              key={src}
+              src={src}
+              alt=""
+              className="size-16 shrink-0 rounded-md object-cover sm:size-20"
+            />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -213,12 +311,14 @@ function HeroRow({
 }) {
   const { heroTitle, heroSubtitle } = useSiteContent("home");
   return (
-    <section className="grid gap-6 lg:grid-cols-[1fr_auto_auto] lg:items-end">
+    <section className="grid gap-4 lg:grid-cols-[1fr_auto_auto] lg:items-end lg:gap-6">
       <div>
-        <h1 className="font-display text-4xl font-600 tracking-tight text-navy sm:text-5xl">
+        <h1 className="font-display text-3xl font-600 tracking-tight text-navy sm:text-4xl lg:text-5xl">
           {heroTitle}
         </h1>
-        <p className="mt-3 max-w-2xl text-[15px] text-ink-muted">{heroSubtitle}</p>
+        <p className="mt-2 max-w-2xl text-sm text-ink-muted sm:mt-3 sm:text-[15px]">
+          {heroSubtitle}
+        </p>
       </div>
       {auctionDate && showAuctionDate && (
         <HeroCard
@@ -320,22 +420,39 @@ function StatsRow({
   totalCounties,
   totalTaxesOwed,
   auctionDate,
+  statOverrides,
 }: {
   totalProperties: number;
   totalCounties: number;
   totalTaxesOwed: number;
   auctionDate: Date | null;
+  statOverrides: {
+    properties: string;
+    counties: string;
+    taxesOwed: string;
+    auctionDate: string;
+    registeredBidders: string;
+  };
 }) {
   const money = (totalTaxesOwed / 100).toLocaleString("en-US", {
     style: "currency",
     currency: "USD",
   });
+  const dateDisplay =
+    statOverrides.auctionDate ||
+    (auctionDate
+      ? auctionDate.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : "TBD");
   return (
-    <section className="mt-6 grid gap-4 rounded-xl border border-hairline bg-surface p-6 lg:grid-cols-[1fr_auto]">
-      <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+    <section className="mt-5 grid gap-4 rounded-xl border border-hairline bg-surface p-3 sm:mt-6 sm:p-5 lg:grid-cols-[1fr_auto] lg:p-6">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-5">
         <Stat
           icon={<Tag className="size-6" strokeWidth={1.5} />}
-          value={String(totalProperties)}
+          value={statOverrides.properties || String(totalProperties)}
           label={
             <>
               Properties
@@ -346,7 +463,7 @@ function StatsRow({
         />
         <Stat
           icon={<MapPin className="size-6" strokeWidth={1.5} />}
-          value={String(totalCounties)}
+          value={statOverrides.counties || String(totalCounties)}
           label={
             <>
               Counties
@@ -357,25 +474,17 @@ function StatsRow({
         />
         <Stat
           icon={<DollarSign className="size-6" strokeWidth={1.5} />}
-          value={money}
+          value={statOverrides.taxesOwed || money}
           label="Total Taxes Owed"
         />
         <Stat
           icon={<Gavel className="size-6" strokeWidth={1.5} />}
-          value={
-            auctionDate
-              ? auctionDate.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })
-              : "TBD"
-          }
+          value={dateDisplay}
           label="Auction Date"
         />
         <Stat
           icon={<Users2 className="size-6" strokeWidth={1.5} />}
-          value="—"
+          value={statOverrides.registeredBidders || "—"}
           label={
             <>
               Registered
@@ -454,8 +563,8 @@ function FilterBar({
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...filters, [k]: v });
 
   return (
-    <section className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-surface p-3">
-      <div className="relative min-w-[240px] flex-1 sm:min-w-[280px]">
+    <section className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface p-2.5 sm:mt-6 sm:gap-3 sm:p-3">
+      <div className="relative min-w-0 flex-[1_1_100%] sm:min-w-[280px] sm:flex-1 lg:flex-[1_1_240px]">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
         <input
           type="search"
@@ -490,7 +599,7 @@ function FilterBar({
         type="button"
         onClick={() => onChange(EMPTY_FILTERS)}
         disabled={!active}
-        className="ml-auto inline-flex h-10 items-center rounded-md bg-navy px-5 text-sm font-600 text-primary-foreground shadow-sm transition-colors hover:bg-navy-deep disabled:opacity-40"
+        className="ml-auto inline-flex h-10 shrink-0 items-center rounded-md bg-navy px-3 text-sm font-600 text-primary-foreground shadow-sm transition-colors hover:bg-navy-deep disabled:opacity-40 sm:px-5"
       >
         Reset
       </button>
@@ -514,7 +623,7 @@ function FilterSelect({
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-10 min-w-[140px] grow rounded-md border border-hairline bg-surface px-3 text-sm text-ink focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 sm:min-w-[170px] sm:grow-0"
+      className="h-10 min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-md border border-hairline bg-surface px-2 text-sm text-ink focus:border-navy focus:outline-none focus:ring-2 focus:ring-navy/15 sm:min-w-[170px] sm:flex-none"
     >
       {children}
     </select>
@@ -643,7 +752,7 @@ function PropertyTable({
 
 function PropertyCard({ p, fmt }: { p: ScheduledPropertyRow; fmt: (n: number) => string }) {
   return (
-    <div className="rounded-xl border border-hairline bg-surface p-4">
+    <div className="rounded-xl border border-hairline bg-surface p-3 sm:p-4">
       <div className="flex items-center gap-3">
         {p.image_url ? (
           <img
@@ -718,7 +827,7 @@ function RegisterBanner() {
   const { ctaTitle, ctaSubtitle } = useSiteContent("home");
   const signedIn = !loading && !!user;
   return (
-    <section className="mt-8 flex flex-col items-start justify-between gap-4 rounded-xl border border-gold-soft bg-gold-soft/40 p-6 sm:flex-row sm:items-center">
+    <section className="mt-6 flex flex-col items-start justify-between gap-3 rounded-xl border border-gold-soft bg-gold-soft/40 p-4 sm:mt-8 sm:flex-row sm:items-center sm:p-5 lg:p-6">
       <div className="flex items-start gap-4">
         <div className="grid size-11 place-items-center rounded-lg bg-gold text-navy">
           {signedIn ? (

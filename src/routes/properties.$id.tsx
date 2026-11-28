@@ -98,7 +98,7 @@ function PropertyDetail() {
 
   return (
     <div className="bg-background pb-16">
-      <div className="container-tight pt-6">
+      <div className="container-tight pt-4 sm:pt-6">
         <SmartBackButton
           to={auction ? `/auctions/${auction}` : "/search"}
           label={auction ? "← Back to auction" : "← Back to search"}
@@ -160,12 +160,12 @@ function PropertyDetail() {
               )}
             </div>
 
-            <div className="mt-4 rounded-xl border border-hairline bg-surface p-5">
+            <div className="mt-4 rounded-xl border border-hairline bg-surface p-3 sm:p-5">
               <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-ink-muted"><MapPin className="size-4" /> {p.county.name || "County"}, {p.county.state}</div>
-              <h1 className="mt-1 font-display text-3xl font-600 text-navy">{p.address}</h1>
+              <h1 className="mt-1 break-words font-display text-2xl font-600 text-navy sm:text-3xl">{p.address}</h1>
               <div className="text-sm text-ink-muted">{p.city}, {p.state} {p.zip} · Parcel {p.parcel_id ?? "—"}</div>
               {p.description && <p className="mt-4 text-sm leading-6 text-ink">{p.description}</p>}
-              <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-hairline pt-4 text-sm sm:grid-cols-4">
+              <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-hairline pt-4 text-sm sm:mt-5 sm:grid-cols-4 sm:gap-4">
                 <Field label="Type" value={<span className="capitalize">{p.property_type ?? "—"}</span>} />
                 <Field label="Year Built" value={p.year_built ?? "—"} />
                 <Field label="Living Area" value={p.living_area_sqft ? `${p.living_area_sqft.toLocaleString()} sq ft` : "—"} />

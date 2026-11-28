@@ -38,7 +38,13 @@ const UPCOMING_STATUSES = ["scheduled", "registration_open", "registration_close
 
 function pillStatus(s: string): ScheduledPropertyRow["auction_status"] {
   if (s === "live") return "live";
-  if (s === "closed" || s === "results_processing" || s === "results_finalized" || s === "settlement") return "closed";
+  if (
+    s === "closed" ||
+    s === "results_processing" ||
+    s === "results_finalized" ||
+    s === "settlement"
+  )
+    return "closed";
   if (s === "cancelled") return "canceled";
   return "scheduled";
 }
@@ -52,7 +58,9 @@ function toRow(l: AuctionLot, a: AuctionApi): ScheduledPropertyRow {
     city: l.city ?? "",
     state: l.state ?? "",
     zip: l.postal_code ?? "",
-    property_type: (["residential", "land", "commercial"] as const).includes(l.property_type as never)
+    property_type: (["residential", "land", "commercial"] as const).includes(
+      l.property_type as never,
+    )
       ? (l.property_type as ScheduledPropertyRow["property_type"])
       : "residential",
     description: l.property_type ?? null,
@@ -72,7 +80,7 @@ function toRow(l: AuctionLot, a: AuctionApi): ScheduledPropertyRow {
 }
 
 async function fetchNextAuctionSummary(): Promise<AuctionSummary> {
-  const auctions = await getAuctions().catch(() => []);
+  const auctions = await getAuctions();
   const upcoming = auctions
     .filter((a) => UPCOMING_STATUSES.includes(a.status))
     .sort((a, b) => new Date(a.starts_at ?? 0).getTime() - new Date(b.starts_at ?? 0).getTime());
@@ -84,23 +92,26 @@ async function fetchNextAuctionSummary(): Promise<AuctionSummary> {
   for (const a of upcoming) {
     if (a.county) counties.add(`${a.county.name}|${a.county.state}`);
   }
-  const lotSets = await Promise.all(
-    upcoming.map((a) => getAuctionLots(a.id).catch(() => [] as AuctionLot[])),
-  );
+  const lotSets = await Promise.all(upcoming.map((a) => getAuctionLots(a.id)));
   upcoming.forEach((a, idx) => {
-    for (const l of lotSets[idx]) {
+    for (const l of lotSets[idx].filter(
+      (lot) => !["cancelled", "withdrawn", "archived"].includes(lot.status),
+    )) {
       totalTaxesOwed += l.taxes_owed || 0;
       properties.push(toRow(l, a));
     }
   });
 
-  properties.sort((x, y) => new Date(x.auction_starts_at).getTime() - new Date(y.auction_starts_at).getTime());
+  properties.sort(
+    (x, y) => new Date(x.auction_starts_at).getTime() - new Date(y.auction_starts_at).getTime(),
+  );
 
   // Only count down to an auction that has not started yet. Picking the first
   // upcoming auction by status alone pinned the countdown to a start date that
   // had already passed, freezing the hero timer at 00:00:00.
   const now = Date.now();
-  const nextStartsAt = upcoming.find((a) => a.starts_at && new Date(a.starts_at).getTime() > now)?.starts_at ?? null;
+  const nextStartsAt =
+    upcoming.find((a) => a.starts_at && new Date(a.starts_at).getTime() > now)?.starts_at ?? null;
 
   return {
     totalProperties: properties.length,

@@ -30,6 +30,7 @@ export interface ApiEnvelope<T> {
   success: boolean;
   data: T | null;
   error: { code: string; message: string } | null;
+  meta?: Record<string, unknown>;
 }
 
 export class AuthError extends Error {
@@ -45,7 +46,7 @@ export class AuthError extends Error {
   }
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function requestEnvelope<T>(path: string, init?: RequestInit): Promise<ApiEnvelope<T>> {
   const res = await fetch(path, {
     ...init,
     credentials: "same-origin",
@@ -67,7 +68,20 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!envelope || !envelope.success) {
     throw new AuthError("API_ERROR", "Unexpected server response", res.status);
   }
+  return envelope;
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const envelope = await requestEnvelope<T>(path, init);
   return envelope.data as T;
+}
+
+export async function requestWithMeta<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<{ data: T | null; meta: Record<string, unknown> }> {
+  const envelope = await requestEnvelope<T>(path, init);
+  return { data: envelope.data, meta: envelope.meta ?? {} };
 }
 
 export async function getMe(): Promise<BackendUser | null> {
