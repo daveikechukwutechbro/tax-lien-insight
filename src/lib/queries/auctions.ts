@@ -1,5 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getAuctions, getAuctionLots, type AuctionApi, type AuctionLot } from "@/lib/backend";
+import {
+  getHomeSummary,
+  type HomeSummaryOptions,
+  type HomeSummaryPropertyApi,
+} from "@/lib/backend";
 import { readLocal, writeLocal } from "@/lib/local-cache";
 
 export type ScheduledPropertyRow = {
@@ -31,10 +35,14 @@ export type AuctionSummary = {
   totalCounties: number;
   totalTaxesOwed: number;
   nextStartsAt: string | null;
+  matchingProperties: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  counties: string[];
   properties: ScheduledPropertyRow[];
+  featuredProperty: ScheduledPropertyRow | null;
 };
-
-const UPCOMING_STATUSES = ["scheduled", "registration_open", "registration_closed", "live"];
 
 function pillStatus(s: string): ScheduledPropertyRow["auction_status"] {
   if (s === "live") return "live";
@@ -49,88 +57,89 @@ function pillStatus(s: string): ScheduledPropertyRow["auction_status"] {
   return "scheduled";
 }
 
-function toRow(l: AuctionLot, a: AuctionApi): ScheduledPropertyRow {
+function toRow(l: HomeSummaryPropertyApi): ScheduledPropertyRow {
   return {
-    lien_id: l.id,
-    property_id: l.property_id ?? l.id,
+    lien_id: l.lien_id,
+    property_id: l.property_id ?? l.lien_id,
     parcel_id: l.parcel_id ?? "",
     address: l.address ?? "Property",
     city: l.city ?? "",
     state: l.state ?? "",
-    zip: l.postal_code ?? "",
+    zip: l.zip ?? "",
     property_type: (["residential", "land", "commercial"] as const).includes(
       l.property_type as never,
     )
       ? (l.property_type as ScheduledPropertyRow["property_type"])
       : "residential",
-    description: l.property_type ?? null,
+    description: l.description,
     image_url: l.image_url ?? null,
-    county: a.county?.name ?? "—",
+    county: l.county ?? "—",
     taxes_owed: l.taxes_owed || 0,
-    min_bid: l.taxes_owed || 0,
+    min_bid: l.min_bid || 0,
     starting_rate: l.starting_rate || 0,
     current_rate: l.current_rate,
     status: "active",
-    auction_id: a.id,
-    auction_title: a.title,
-    auction_starts_at: a.starts_at ?? "",
-    auction_ends_at: a.ends_at ?? "",
-    auction_status: pillStatus(a.status),
+    auction_id: l.auction_id,
+    auction_title: l.auction_title,
+    auction_starts_at: l.auction_starts_at ?? "",
+    auction_ends_at: l.auction_ends_at ?? "",
+    auction_status: pillStatus(l.auction_status),
   };
 }
 
-async function fetchNextAuctionSummary(): Promise<AuctionSummary> {
-  const auctions = await getAuctions();
-  const upcoming = auctions
-    .filter((a) => UPCOMING_STATUSES.includes(a.status))
-    .sort((a, b) => new Date(a.starts_at ?? 0).getTime() - new Date(b.starts_at ?? 0).getTime());
-
-  const counties = new Set<string>();
-  const properties: ScheduledPropertyRow[] = [];
-  let totalTaxesOwed = 0;
-
-  for (const a of upcoming) {
-    if (a.county) counties.add(`${a.county.name}|${a.county.state}`);
-  }
-  const lotSets = await Promise.all(upcoming.map((a) => getAuctionLots(a.id)));
-  upcoming.forEach((a, idx) => {
-    for (const l of lotSets[idx].filter(
-      (lot) => !["cancelled", "withdrawn", "archived"].includes(lot.status),
-    )) {
-      totalTaxesOwed += l.taxes_owed || 0;
-      properties.push(toRow(l, a));
-    }
-  });
-
-  properties.sort(
-    (x, y) => new Date(x.auction_starts_at).getTime() - new Date(y.auction_starts_at).getTime(),
-  );
-
-  // Only count down to an auction that has not started yet. Picking the first
-  // upcoming auction by status alone pinned the countdown to a start date that
-  // had already passed, freezing the hero timer at 00:00:00.
-  const now = Date.now();
-  const nextStartsAt =
-    upcoming.find((a) => a.starts_at && new Date(a.starts_at).getTime() > now)?.starts_at ?? null;
-
+async function fetchNextAuctionSummary(options: HomeSummaryOptions): Promise<AuctionSummary> {
+  const summary = await getHomeSummary(options);
+  const featuredProperty = summary.featuredProperty ? toRow(summary.featuredProperty) : null;
   return {
-    totalProperties: properties.length,
-    totalCounties: counties.size,
-    totalTaxesOwed,
-    nextStartsAt,
-    properties,
+    totalProperties: summary.totalProperties,
+    totalCounties: summary.totalCounties,
+    totalTaxesOwed: summary.totalTaxesOwed,
+    nextStartsAt: summary.nextStartsAt,
+    matchingProperties: summary.matchingProperties,
+    page: summary.page,
+    pageSize: summary.pageSize,
+    totalPages: summary.totalPages,
+    counties: summary.counties,
+    properties: summary.properties.map(toRow),
+    featuredProperty,
   };
 }
 
 const HOME_CACHE_KEY = "home.scheduled";
 
-export const scheduledAuctionQuery = queryOptions({
-  queryKey: ["auctions", "next-scheduled"],
-  placeholderData: (): AuctionSummary | undefined => readLocal<AuctionSummary>(HOME_CACHE_KEY),
-  queryFn: async (): Promise<AuctionSummary> => {
-    const data = await fetchNextAuctionSummary();
-    writeLocal(HOME_CACHE_KEY, data);
-    return data;
-  },
-  staleTime: 30_000,
-});
+const EMPTY_HOME_FILTERS: Pick<HomeSummaryOptions, "search" | "county" | "type" | "amount"> = {};
+
+export function scheduledAuctionPageQuery(
+  filters: Pick<HomeSummaryOptions, "search" | "county" | "type" | "amount"> = EMPTY_HOME_FILTERS,
+  page = 1,
+  featuredLotId?: string,
+) {
+  const options: HomeSummaryOptions = {
+    page,
+    pageSize: 24,
+    ...filters,
+    featuredLotId,
+  };
+  const isDefault =
+    page === 1 &&
+    !filters.search &&
+    !filters.county &&
+    !filters.type &&
+    !filters.amount &&
+    !featuredLotId;
+
+  return queryOptions({
+    queryKey: isDefault ? ["auctions", "next-scheduled"] : ["auctions", "next-scheduled", options],
+    placeholderData: isDefault
+      ? (): AuctionSummary | undefined => readLocal<AuctionSummary>(HOME_CACHE_KEY)
+      : undefined,
+    queryFn: async (): Promise<AuctionSummary> => {
+      const data = await fetchNextAuctionSummary(options);
+      if (isDefault) writeLocal(HOME_CACHE_KEY, data);
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export const scheduledAuctionQuery = scheduledAuctionPageQuery();

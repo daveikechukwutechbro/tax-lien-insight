@@ -110,10 +110,19 @@ export type StateSummary = {
   county_count: number;
 };
 
+const publicGeoCatalogQuery = queryOptions({
+  queryKey: ["public-catalog", "geography"],
+  queryFn: async () => {
+    const [states, counties] = await Promise.all([getStates(), getCounties()]);
+    return { states, counties };
+  },
+  staleTime: 5 * 60_000,
+});
+
 export const statesListQuery = queryOptions({
   queryKey: ["states", "list"],
-  queryFn: async (): Promise<StateSummary[]> => {
-    const [states, counties] = await Promise.all([getStates(), getCounties()]);
+  queryFn: async ({ client }): Promise<StateSummary[]> => {
+    const { states, counties } = await client.ensureQueryData(publicGeoCatalogQuery);
     return states
       .filter((state) => state.countryCode === "US")
       .map((state) => ({
@@ -125,7 +134,7 @@ export const statesListQuery = queryOptions({
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   },
-  staleTime: 60_000,
+  staleTime: 5 * 60_000,
 });
 
 export type StateDetail = {
@@ -137,8 +146,8 @@ export type StateDetail = {
 export function stateDetailQuery(state: string) {
   return queryOptions({
     queryKey: ["states", "detail", state],
-    queryFn: async (): Promise<StateDetail | null> => {
-      const [states, counties] = await Promise.all([getStates(), getCounties()]);
+    queryFn: async ({ client }): Promise<StateDetail | null> => {
+      const { states, counties } = await client.ensureQueryData(publicGeoCatalogQuery);
       const selectedState = findState(states, state);
       if (!selectedState) return null;
       return {
@@ -152,6 +161,7 @@ export function stateDetailQuery(state: string) {
           .sort((a, b) => a.name.localeCompare(b.name)),
       };
     },
+    staleTime: 60_000,
   });
 }
 
@@ -168,10 +178,9 @@ export function countyPropertiesQuery(stateCode: string, countyId: string, page:
   const pageSize = 12;
   return queryOptions({
     queryKey: ["states", "county-properties", stateCode, countyId, page],
-    queryFn: async (): Promise<CountyPropertiesPage | null> => {
-      const [states, counties, properties] = await Promise.all([
-        getStates(),
-        getCounties(),
+    queryFn: async ({ client }): Promise<CountyPropertiesPage | null> => {
+      const [{ states, counties }, properties] = await Promise.all([
+        client.ensureQueryData(publicGeoCatalogQuery),
         getPropertiesPage({
           jurisdictionId: countyId,
           upcomingOnly: true,
@@ -189,6 +198,7 @@ export function countyPropertiesQuery(stateCode: string, countyId: string, page:
       if (!state || !county) return null;
       return { state, county, ...properties, page, pageSize };
     },
+    staleTime: 60_000,
   });
 }
 

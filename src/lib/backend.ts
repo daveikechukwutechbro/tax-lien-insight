@@ -485,6 +485,67 @@ export type AuctionApi = {
   total_taxes_owed: number;
 };
 
+export type HomeSummaryPropertyApi = {
+  lien_id: string;
+  property_id: string | null;
+  parcel_id: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  property_type: string | null;
+  description: string | null;
+  image_url: string | null;
+  county: string;
+  taxes_owed: number;
+  min_bid: number;
+  starting_rate: number;
+  current_rate: number | null;
+  status: string;
+  auction_id: string;
+  auction_title: string;
+  auction_starts_at: string | null;
+  auction_ends_at: string | null;
+  auction_status: string;
+};
+
+export type HomeSummaryApi = {
+  totalProperties: number;
+  totalCounties: number;
+  totalTaxesOwed: number;
+  nextStartsAt: string | null;
+  matchingProperties: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  counties: string[];
+  properties: HomeSummaryPropertyApi[];
+  featuredProperty: HomeSummaryPropertyApi | null;
+};
+
+export type HomeSummaryOptions = {
+  page: number;
+  pageSize: number;
+  search?: string;
+  county?: string;
+  type?: string;
+  amount?: string;
+  featuredLotId?: string;
+};
+
+export async function getHomeSummary(options: HomeSummaryOptions): Promise<HomeSummaryApi> {
+  const params = new URLSearchParams();
+  if (options.page !== 1) params.set("page", String(options.page));
+  if (options.pageSize !== 24) params.set("pageSize", String(options.pageSize));
+  if (options.search?.trim()) params.set("search", options.search.trim());
+  if (options.county) params.set("county", options.county);
+  if (options.type) params.set("type", options.type);
+  if (options.amount) params.set("amount", options.amount);
+  if (options.featuredLotId) params.set("featuredLotId", options.featuredLotId);
+  const query = params.toString();
+  return request<HomeSummaryApi>(`/api/v1/public/home-summary${query ? `?${query}` : ""}`);
+}
+
 type RawAuction = {
   id: string;
   title: string;

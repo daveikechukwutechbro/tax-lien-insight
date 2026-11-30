@@ -65,7 +65,9 @@ async function createPool(quiet = false): Promise<DbPool> {
   return pool as unknown as DbPool;
 }
 
-const _pool: DbPool = await createPool();
+// Worker requests always use a request-scoped pool; do not create an unused
+// module-level Neon pool in that runtime.
+const _pool: DbPool | null = isCloudflareWorkers() ? null : await createPool();
 
 let poolOverride: DbPool | null = null;
 
@@ -87,7 +89,11 @@ export function runWithPool<T>(pool: DbPool, fn: () => Promise<T>): Promise<T> {
 
 /** Shared application pool. Safe to call synchronously anywhere after import. */
 export function getPool(): DbPool {
-  return requestPools.getStore() ?? poolOverride ?? _pool;
+  const pool = requestPools.getStore() ?? poolOverride ?? _pool;
+  if (!pool) {
+    throw new Error("No database pool is available outside a Worker request context");
+  }
+  return pool;
 }
 
 /** Allow tests / pg-mem to inject a custom pool. */
@@ -103,7 +109,7 @@ export async function query<R = any>(
 }
 
 export async function closePool(): Promise<void> {
-  await _pool.end();
+  if (_pool) await _pool.end();
 }
 
 // ---------------------------------------------------------------------------

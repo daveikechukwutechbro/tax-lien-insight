@@ -1,7 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { scheduledAuctionQuery, type ScheduledPropertyRow } from "@/lib/queries/auctions";
+import {
+  scheduledAuctionPageQuery,
+  scheduledAuctionQuery,
+  type ScheduledPropertyRow,
+} from "@/lib/queries/auctions";
 import { propertyDetailQuery } from "@/lib/queries/property-detail";
 import { loaderPrefetch } from "@/lib/queries/prefetch";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -113,9 +117,21 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const { data, isPending, isError, error, refetch } = useQuery(scheduledAuctionQuery);
   const content = useSiteContent("home");
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setSearch(filters.search), 250);
+    return () => clearTimeout(timeout);
+  }, [filters.search]);
+
+  const featuredLotId =
+    typeof content.featuredLotId === "string" ? content.featuredLotId : undefined;
+  const { data, isPending, isError, error, refetch } = useQuery(
+    scheduledAuctionPageQuery({ ...filters, search }, page, featuredLotId),
+  );
 
   if (isPending && !data) return <PageSkeleton rows={6} />;
 
@@ -143,11 +159,6 @@ function HomePage() {
 
   if (!data) return <PageSkeleton rows={6} />;
   const auctionDate = data.nextStartsAt ? new Date(data.nextStartsAt) : null;
-  const properties = applyFilters(data.properties, filters);
-  const featuredProperty =
-    typeof content.featuredLotId === "string"
-      ? data.properties.find((property) => property.lien_id === content.featuredLotId)
-      : undefined;
   const filtersActive =
     filters.search.trim() !== "" ||
     filters.county !== "" ||
@@ -178,11 +189,26 @@ function HomePage() {
             }}
           />
         )}
-        {featuredProperty && <FeaturedPropertyCard property={featuredProperty} />}
+        {data.featuredProperty && <FeaturedPropertyCard property={data.featuredProperty} />}
         {content.showFilterBar && (
-          <FilterBar properties={data.properties} filters={filters} onChange={setFilters} />
+          <FilterBar
+            counties={data.counties}
+            filters={filters}
+            onChange={(next) => {
+              setFilters(next);
+              setPage(1);
+            }}
+          />
         )}
-        <PropertyTable properties={properties} filtersActive={filtersActive} />
+        <PropertyTable
+          properties={data.properties}
+          filtersActive={filtersActive}
+          total={data.matchingProperties}
+          page={data.page}
+          pageSize={data.pageSize}
+          totalPages={data.totalPages}
+          onPageChange={setPage}
+        />
         {content.showRegisterBanner && <RegisterBanner />}
       </div>
     </div>
@@ -279,26 +305,6 @@ const AMOUNT_OPTIONS: { value: string; label: string }[] = [
   { value: "5to15", label: "$5,000 – $15,000" },
   { value: "gt15", label: "Over $15,000" },
 ];
-
-function applyFilters(rows: ScheduledPropertyRow[], f: Filters): ScheduledPropertyRow[] {
-  const q = f.search.trim().toLowerCase();
-  return rows.filter((p) => {
-    if (q) {
-      const haystack =
-        `${p.address} ${p.city} ${p.state} ${p.zip} ${p.county} ${p.parcel_id}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
-    if (f.county && p.county !== f.county) return false;
-    if (f.type && p.property_type !== f.type) return false;
-    if (f.amount) {
-      const dollars = p.taxes_owed / 100;
-      if (f.amount === "lt5" && dollars >= 5000) return false;
-      if (f.amount === "5to15" && (dollars < 5000 || dollars > 15000)) return false;
-      if (f.amount === "gt15" && dollars <= 15000) return false;
-    }
-    return true;
-  });
-}
 
 function HeroRow({
   auctionDate,
@@ -544,17 +550,14 @@ function WhyInvestCard() {
 }
 
 function FilterBar({
-  properties,
+  counties,
   filters,
   onChange,
 }: {
-  properties: ScheduledPropertyRow[];
+  counties: string[];
   filters: Filters;
   onChange: (f: Filters) => void;
 }) {
-  const counties = Array.from(
-    new Set(properties.map((p) => p.county).filter((c) => c && c !== "—")),
-  ).sort();
   const active =
     filters.search.trim() !== "" ||
     filters.county !== "" ||
@@ -633,12 +636,24 @@ function FilterSelect({
 function PropertyTable({
   properties,
   filtersActive,
+  total,
+  page,
+  pageSize,
+  totalPages,
+  onPageChange,
 }: {
   properties: ScheduledPropertyRow[];
   filtersActive: boolean;
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
 }) {
   const fmt = (n: number) =>
     (n / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  const firstResult = (page - 1) * pageSize + 1;
+  const lastResult = Math.min(page * pageSize, total);
 
   if (properties.length === 0) {
     return (
@@ -654,9 +669,15 @@ function PropertyTable({
 
   return (
     <section className="mt-8">
-      <h2 className="mb-3 font-display text-lg font-600 text-navy">
-        Liens for Auction ({properties.length})
-      </h2>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <h2 className="font-display text-lg font-600 text-navy">
+          Liens for Auction ({total.toLocaleString("en-US")})
+        </h2>
+        <p className="text-xs text-ink-muted">
+          Showing {firstResult.toLocaleString("en-US")}–
+          {lastResult.toLocaleString("en-US")}{" "}of {total.toLocaleString("en-US")}
+        </p>
+      </div>
       {/* Mobile cards */}
       <div className="space-y-3 sm:hidden">
         {properties.map((p) => (
@@ -746,6 +767,32 @@ function PropertyTable({
           </div>
         </div>
       </div>
+      {totalPages > 1 && (
+        <nav
+          aria-label="Property result pages"
+          className="mt-4 flex items-center justify-between gap-3"
+        >
+          <button
+            type="button"
+            onClick={() => onPageChange(page - 1)}
+            disabled={page <= 1}
+            className="inline-flex h-10 items-center rounded-md border border-hairline bg-surface px-4 text-sm font-500 text-ink hover:border-navy disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <span className="text-sm text-ink-muted">
+            Page {page.toLocaleString("en-US")} of {totalPages.toLocaleString("en-US")}
+          </span>
+          <button
+            type="button"
+            onClick={() => onPageChange(page + 1)}
+            disabled={page >= totalPages}
+            className="inline-flex h-10 items-center rounded-md border border-hairline bg-surface px-4 text-sm font-500 text-ink hover:border-navy disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next
+          </button>
+        </nav>
+      )}
     </section>
   );
 }

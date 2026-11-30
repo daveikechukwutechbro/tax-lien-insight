@@ -6,8 +6,17 @@
  */
 import { createApp } from "./api/index.js";
 import { createRequestPool, runWithPool } from "./db/pool.js";
+import { logger } from "./shared/logger.js";
 
 const app = createApp();
+
+function endRequestPool(pool: Awaited<ReturnType<typeof createRequestPool>>): Promise<void> {
+  return pool.end().catch((error: unknown) => {
+    logger.warn("Request database pool shutdown failed", {
+      errorCode: error instanceof Error ? error.name : "POOL_SHUTDOWN_ERROR",
+    });
+  });
+}
 
 interface ExecutionCtx {
   waitUntil(promise: Promise<unknown>): void;
@@ -21,10 +30,10 @@ export default {
     return runWithPool(pool, async () => {
       try {
         const res = await app.fetch(request);
-        ctx.waitUntil(pool.end().catch(() => {}));
+        ctx.waitUntil(endRequestPool(pool));
         return res;
       } catch (err) {
-        await pool.end().catch(() => {});
+        await endRequestPool(pool);
         throw err;
       }
     });

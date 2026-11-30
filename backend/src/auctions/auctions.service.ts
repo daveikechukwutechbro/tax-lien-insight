@@ -70,6 +70,216 @@ export interface PublicAuction {
   totalTaxesOwed: number;
 }
 
+export interface PublicHomeProperty {
+  lien_id: string;
+  property_id: string | null;
+  parcel_id: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  property_type: string | null;
+  description: string | null;
+  image_url: string | null;
+  county: string;
+  taxes_owed: number;
+  min_bid: number;
+  starting_rate: number;
+  current_rate: number | null;
+  status: "active";
+  auction_id: string;
+  auction_title: string;
+  auction_starts_at: string | null;
+  auction_ends_at: string | null;
+  auction_status: AuctionState;
+}
+
+export interface PublicHomeSummary {
+  totalProperties: number;
+  totalCounties: number;
+  totalTaxesOwed: number;
+  nextStartsAt: string | null;
+  matchingProperties: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  counties: string[];
+  properties: PublicHomeProperty[];
+  featuredProperty: PublicHomeProperty | null;
+}
+
+export interface PublicHomeSummaryOptions {
+  page: number;
+  pageSize: number;
+  search?: string;
+  county?: string;
+  type?: string;
+  amount?: string;
+  featuredLotId?: string;
+}
+
+function mapPublicHomeProperty(property: Record<string, unknown>): PublicHomeProperty {
+  const asIso = (value: unknown) =>
+    value == null ? null : new Date(value as string | number | Date).toISOString();
+  return {
+    lien_id: String(property.lien_id),
+    property_id: property.property_id == null ? null : String(property.property_id),
+    parcel_id: property.parcel_id == null ? null : String(property.parcel_id),
+    address: property.address == null ? null : String(property.address),
+    city: property.city == null ? null : String(property.city),
+    state: property.state == null ? null : String(property.state),
+    zip: property.zip == null ? null : String(property.zip),
+    property_type: property.property_type == null ? null : String(property.property_type),
+    description: property.description == null ? null : String(property.description),
+    image_url: property.image_url == null ? null : String(property.image_url),
+    county: String(property.county ?? "—"),
+    taxes_owed: Number(property.taxes_owed) || 0,
+    min_bid: Number(property.min_bid) || 0,
+    starting_rate: Number(property.starting_rate) || 0,
+    current_rate: property.current_rate == null ? null : Number(property.current_rate),
+    status: "active",
+    auction_id: String(property.auction_id),
+    auction_title: String(property.auction_title),
+    auction_starts_at: asIso(property.auction_starts_at),
+    auction_ends_at: asIso(property.auction_ends_at),
+    auction_status: String(property.auction_status) as AuctionState,
+  };
+}
+
+export async function getPublicHomeSummary(
+  options: PublicHomeSummaryOptions,
+): Promise<PublicHomeSummary> {
+  const search = options.search?.trim();
+  const escapedSearch = search
+    ? `%${search.replace(/[\\%_]/g, "\\$&")}%`
+    : null;
+  const { rows } = await getPool().query(
+    `WITH upcoming_auctions AS (
+       SELECT a.id, a.title, a.status, a.starts_at, a.ends_at, a.created_at,
+              j.id AS jurisdiction_id, j.name AS county_name, s.code AS county_state
+       FROM auctions a
+       LEFT JOIN jurisdictions j ON j.id = a.jurisdiction_id
+       LEFT JOIN states s ON s.id = j.state_id
+       WHERE a.status IN ('scheduled','registration_open','registration_closed','live')
+     ),
+     visible_lots AS (
+       SELECT al.id AS lien_id, al.property_id, al.parcel_id, al.lot_number,
+              al.taxes_owed, al.starting_rate, al.current_rate, al.created_at AS lot_created_at,
+              p.address, p.city, p.state, p.postal_code, p.property_type, p.image_data AS image_url,
+              a.id AS auction_id, a.title AS auction_title, a.status AS auction_status,
+              a.starts_at AS auction_starts_at, a.ends_at AS auction_ends_at,
+              a.created_at AS auction_created_at, a.jurisdiction_id,
+              a.county_name, a.county_state
+       FROM upcoming_auctions a
+       JOIN auction_lots al ON al.auction_id = a.id
+       LEFT JOIN properties p ON p.id = al.property_id
+       WHERE al.status NOT IN ('cancelled','withdrawn','archived')
+         AND al.is_visible = true
+         AND (al.property_id IS NULL OR p.is_visible = true)
+     ),
+     public_lots AS (
+       SELECT lien_id, property_id, parcel_id, address, city, state, postal_code AS zip,
+              property_type, property_type AS description, image_url,
+              COALESCE(county_name, '—') AS county, taxes_owed, taxes_owed AS min_bid,
+              starting_rate, current_rate, 'active'::text AS status, auction_id,
+              auction_title, auction_starts_at, auction_ends_at, auction_status,
+              auction_created_at, lot_number, lot_created_at
+       FROM visible_lots
+     ),
+     filtered_lots AS (
+       SELECT * FROM public_lots
+       WHERE ($3::text IS NULL OR
+              COALESCE(address, '') ILIKE $3 ESCAPE chr(92) OR
+              COALESCE(city, '') ILIKE $3 ESCAPE chr(92) OR
+              COALESCE(state, '') ILIKE $3 ESCAPE chr(92) OR
+              COALESCE(zip, '') ILIKE $3 ESCAPE chr(92) OR
+              county ILIKE $3 ESCAPE chr(92) OR
+              COALESCE(parcel_id, '') ILIKE $3 ESCAPE chr(92))
+         AND ($4::text IS NULL OR county = $4)
+         AND ($5::text IS NULL OR property_type = $5)
+         AND ($6::text IS NULL OR
+              ($6 = 'lt5' AND taxes_owed < 500000) OR
+              ($6 = '5to15' AND taxes_owed >= 500000 AND taxes_owed <= 1500000) OR
+              ($6 = 'gt15' AND taxes_owed > 1500000))
+     ),
+     property_totals AS (
+       SELECT COUNT(*)::int AS total_properties,
+              COALESCE(SUM(taxes_owed), 0)::bigint AS total_taxes_owed
+       FROM public_lots
+     ),
+     filtered_totals AS (
+       SELECT COUNT(*)::int AS matching_properties FROM filtered_lots
+     ),
+     auction_totals AS (
+       SELECT COUNT(DISTINCT (county_name, county_state))
+                FILTER (WHERE jurisdiction_id IS NOT NULL)::int AS total_counties,
+              MIN(starts_at) FILTER (WHERE starts_at > now()) AS next_starts_at
+       FROM upcoming_auctions
+     ),
+     page_lots AS (
+       SELECT * FROM filtered_lots
+       ORDER BY auction_starts_at ASC NULLS FIRST, auction_created_at DESC,
+                lot_number NULLS LAST, lot_created_at
+       LIMIT $1 OFFSET $2
+     )
+     SELECT property_totals.total_properties, property_totals.total_taxes_owed,
+            auction_totals.total_counties, auction_totals.next_starts_at,
+            filtered_totals.matching_properties,
+            COALESCE(
+              (SELECT jsonb_agg(county ORDER BY county)
+               FROM (SELECT DISTINCT county FROM public_lots WHERE county <> '—') available_counties),
+              '[]'::jsonb
+            ) AS counties,
+            COALESCE(
+              (SELECT jsonb_agg(
+                to_jsonb(page_lots) - 'auction_created_at' - 'lot_number' - 'lot_created_at'
+                ORDER BY auction_starts_at ASC NULLS FIRST, auction_created_at DESC,
+                         lot_number NULLS LAST, lot_created_at
+              ) FROM page_lots),
+              '[]'::jsonb
+            ) AS properties,
+            (SELECT to_jsonb(featured)
+                    - 'auction_created_at' - 'lot_number' - 'lot_created_at'
+             FROM public_lots featured
+             WHERE featured.lien_id::text = $7::text
+             LIMIT 1) AS featured_property
+     FROM property_totals
+     CROSS JOIN auction_totals`,
+    [
+      options.pageSize,
+      (options.page - 1) * options.pageSize,
+      escapedSearch,
+      options.county || null,
+      options.type || null,
+      options.amount || null,
+      options.featuredLotId || null,
+    ],
+  );
+
+  const row = rows[0] as Record<string, unknown>;
+  const asIso = (value: unknown) =>
+    value == null ? null : new Date(value as string | number | Date).toISOString();
+  const properties = (row.properties ?? []) as Array<Record<string, unknown>>;
+  const matchingProperties = Number(row.matching_properties) || 0;
+
+  return {
+    totalProperties: Number(row.total_properties) || 0,
+    totalCounties: Number(row.total_counties) || 0,
+    totalTaxesOwed: Number(row.total_taxes_owed) || 0,
+    nextStartsAt: asIso(row.next_starts_at),
+    matchingProperties,
+    page: options.page,
+    pageSize: options.pageSize,
+    totalPages: Math.max(1, Math.ceil(matchingProperties / options.pageSize)),
+    counties: (row.counties ?? []) as string[],
+    properties: properties.map(mapPublicHomeProperty),
+    featuredProperty:
+      row.featured_property && typeof row.featured_property === "object"
+        ? mapPublicHomeProperty(row.featured_property as Record<string, unknown>)
+        : null,
+  };
+}
+
 const PUBLIC_AUCTION_SQL = `
   SELECT a.id, a.title, a.status, a.starts_at, a.ends_at,
          j.id AS j_id, j.name AS j_name, s.code AS j_state,

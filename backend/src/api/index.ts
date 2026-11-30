@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { setCookie } from "hono/cookie";
 import { AuthContext } from "../auth/rbac.js";
 import { cookieOptions } from "../auth/session.js";
@@ -58,6 +58,7 @@ import {
   getAuction,
   listPublicAuctions,
   getPublicAuction,
+  getPublicHomeSummary,
   createAuction,
   publishAuction,
   openRegistration,
@@ -115,6 +116,7 @@ import { storeDocument } from "../providers/storage/index.js";
 import { createHash } from "node:crypto";
 import { listAudit, writeAudit, recordAdminAction } from "../audit/audit.service.js";
 import { getPool, transaction } from "../db/pool.js";
+import { cachePublicResponse, invalidatePublicResponseCache } from "./public-cache.js";
 
 function json<T>(data: T, meta: Record<string, unknown> = {}): ApiEnvelope<T> {
   return ok(data, meta);
@@ -125,6 +127,40 @@ function json<T>(data: T, meta: Record<string, unknown> = {}): ApiEnvelope<T> {
 function centsToDollars(cents: number): string {
   const safe = Number.isFinite(cents) ? cents : 0;
   return (safe / 100).toFixed(2);
+}
+
+function positiveIntQuery(
+  value: string | undefined,
+  fallback: number,
+  maximum: number,
+  label: string,
+): number {
+  if (value === undefined) return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum) {
+    throw new ValidationError(`${label} must be an integer between 1 and ${maximum}`);
+  }
+  return parsed;
+}
+
+function isPublicRead(c: Context): boolean {
+  if (c.req.method !== "GET") return false;
+  const path = c.req.path;
+  return (
+    path === "/api/v1/health" ||
+    path === "/api/v1/states" ||
+    path === "/api/v1/jurisdictions" ||
+    path === "/api/v1/properties" ||
+    path === "/api/v1/auctions" ||
+    path === "/api/v1/public/home-summary" ||
+    /^\/api\/v1\/jurisdictions\/[^/]+\/rules$/.test(path) ||
+    /^\/api\/v1\/properties\/[^/]+$/.test(path) ||
+    /^\/api\/v1\/auctions\/[^/]+$/.test(path) ||
+    (/^\/api\/v1\/auctions\/[^/]+\/lots$/.test(path) &&
+      c.req.query("includeHidden") !== "1") ||
+    /^\/api\/v1\/certificates\/[^/]+\/verify$/.test(path) ||
+    /^\/api\/v1\/site-content\/[^/]+$/.test(path)
+  );
 }
 
 function ip(c: any): string {
@@ -148,7 +184,12 @@ function rateLimit(c: any, key: string, limit: number): boolean {
 
 export function createApp(): Hono {
   const app = new Hono();
-  app.use("*", authMiddleware);
+  app.use("*", async (c, next) => {
+    if (isPublicRead(c)) await next();
+    else await authMiddleware(c, next);
+
+    if (c.res.ok) await invalidatePublicResponseCache(c.req.raw);
+  });
 
   app.onError((err, c) => {
     const e = toAppError(err);
@@ -296,46 +337,85 @@ export function createApp(): Hono {
 
   app.get("/api/v1/me/dashboard", async (c) => {
     const ctx = requireUser(c);
-    const summary = await getSummary(ctx.userId).catch(() => null);
-    const funds = summary
-      ? {
-          available: centsToDollars(summary.available),
-          held: centsToDollars(summary.held),
-          pending: centsToDollars(summary.pending),
-        }
-      : { available: "0.00", held: "0.00", pending: "0.00" };
-    const bids = await getUserBids(ctx.userId, 1, 1000);
-    const count = bids.length;
-    const active = bids.filter((b: any) => b.status === "accepted" || b.status === "winning").length;
-    const winning = bids.filter((b: any) => b.status === "winning").length;
-    const outbid = bids.filter((b: any) => b.status === "outbid").length;
-    const lost = bids.filter((b: any) => b.status === "lost").length;
-    const certs = await listCertificates({ holderId: ctx.userId });
-    const reds = await listRedemptions({ holderId: ctx.userId });
-    const awards = await listAwardsForUser(ctx.userId);
-    const principalValue = awards.reduce((acc: number, a: any) => acc + Number(a.principalAmount ?? 0), 0);
-    const invoices = await getPool().query(
-      `SELECT COALESCE(SUM(total) FILTER (WHERE status='paid'),0)::bigint AS paid,
-              COALESCE(SUM(total) FILTER (WHERE status<>'paid' AND status<>'cancelled'),0)::bigint AS pending
-       FROM invoices WHERE user_id=$1`,
+    const { rows } = await getPool().query(
+      `WITH bid_totals AS (
+         SELECT COUNT(*)::int AS bid_count,
+                COUNT(*) FILTER (WHERE status IN ('accepted','winning'))::int AS active_bids,
+                COUNT(*) FILTER (WHERE status = 'winning')::int AS winning_bids,
+                COUNT(*) FILTER (WHERE status = 'outbid')::int AS outbid_bids,
+                COUNT(*) FILTER (WHERE status = 'lost')::int AS lost_bids
+         FROM bids WHERE user_id = $1
+       ),
+       award_totals AS (
+         SELECT COUNT(*)::int AS award_count,
+                COALESCE(SUM(principal_amount), 0)::bigint AS principal_value
+         FROM awards WHERE user_id = $1
+       ),
+       certificate_totals AS (
+         SELECT COUNT(*)::int AS certificate_count,
+                COUNT(*) FILTER (WHERE status IN ('issued','verified'))::int AS active_certificates,
+                COUNT(*) FILTER (WHERE status = 'redeemed')::int AS redeemed_certificates
+         FROM certificates WHERE holder_id = $1
+       ),
+       redemption_totals AS (
+         SELECT COUNT(*) FILTER (WHERE status IN ('active','payment_pending'))::int AS active_redemptions,
+                COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_redemptions
+         FROM redemptions WHERE holder_id = $1
+       ),
+       invoice_totals AS (
+         SELECT COALESCE(SUM(total) FILTER (WHERE status = 'paid'), 0)::bigint AS paid_invoices,
+                COALESCE(SUM(total) FILTER (WHERE status <> 'paid' AND status <> 'cancelled'), 0)::bigint AS pending_invoices
+         FROM invoices WHERE user_id = $1
+       )
+       SELECT f.id AS account_id,
+              COALESCE(f.available_balance, 0)::bigint AS available,
+              COALESCE(f.held_balance, 0)::bigint AS held,
+              COALESCE(f.pending_balance, 0)::bigint AS pending,
+              bid_totals.*,
+              award_totals.*,
+              certificate_totals.*,
+              redemption_totals.*,
+              invoice_totals.*
+       FROM (SELECT $1::uuid AS user_id) request_user
+       LEFT JOIN funds_accounts f ON f.user_id = request_user.user_id AND f.currency = 'USDC'
+       CROSS JOIN bid_totals
+       CROSS JOIN award_totals
+       CROSS JOIN certificate_totals
+       CROSS JOIN redemption_totals
+       CROSS JOIN invoice_totals`,
       [ctx.userId],
     );
-    const paid = Number(invoices.rows[0]?.paid ?? 0);
-    const pending = Number(invoices.rows[0]?.pending ?? 0);
+    const summary = rows[0];
     return c.json(
       json({
-        bids: { count, active, winning, outbid, lost },
-        awards: { count: awards.length, principalValue: centsToDollars(principalValue) },
-        funds,
-        payments: { pending: centsToDollars(pending), paid: centsToDollars(paid) },
+        bids: {
+          count: Number(summary.bid_count) || 0,
+          active: Number(summary.active_bids) || 0,
+          winning: Number(summary.winning_bids) || 0,
+          outbid: Number(summary.outbid_bids) || 0,
+          lost: Number(summary.lost_bids) || 0,
+        },
+        awards: {
+          count: Number(summary.award_count) || 0,
+          principalValue: centsToDollars(Number(summary.principal_value) || 0),
+        },
+        funds: {
+          available: centsToDollars(Number(summary.available) || 0),
+          held: centsToDollars(Number(summary.held) || 0),
+          pending: centsToDollars(Number(summary.pending) || 0),
+        },
+        payments: {
+          pending: centsToDollars(Number(summary.pending_invoices) || 0),
+          paid: centsToDollars(Number(summary.paid_invoices) || 0),
+        },
         certificates: {
-          issued: certs.length,
-          active: certs.filter((x: any) => x.status === "issued" || x.status === "verified").length,
-          redeemed: certs.filter((x: any) => x.status === "redeemed").length,
+          issued: Number(summary.certificate_count) || 0,
+          active: Number(summary.active_certificates) || 0,
+          redeemed: Number(summary.redeemed_certificates) || 0,
         },
         redemptions: {
-          active: reds.filter((x: any) => x.status === "active" || x.status === "payment_pending").length,
-          completed: reds.filter((x: any) => x.status === "completed").length,
+          active: Number(summary.active_redemptions) || 0,
+          completed: Number(summary.completed_redemptions) || 0,
           realizedInterest: "0.00",
         },
       }),
@@ -343,35 +423,53 @@ export function createApp(): Hono {
   });
 
   // ---- Reference data ----
-  app.get("/api/v1/states", async (c) => c.json(json(await listStates())));
+  app.get("/api/v1/states", async (c) =>
+    cachePublicResponse(c.req.raw, async () => c.json(json(await listStates())), 300),
+  );
   app.get("/api/v1/jurisdictions", async (c) => {
-    const stateId = c.req.query("stateId");
-    return c.json(json(await listJurisdictions(stateId)));
+    return cachePublicResponse(
+      c.req.raw,
+      async () => c.json(json(await listJurisdictions(c.req.query("stateId")))),
+      300,
+    );
   });
   app.get("/api/v1/jurisdictions/:id/rules", async (c) => {
-    const rules = await getJurisdictionRules(c.req.param("id"));
-    return c.json(json(rules));
+    return cachePublicResponse(
+      c.req.raw,
+      async () => c.json(json(await getJurisdictionRules(c.req.param("id")))),
+      300,
+    );
   });
 
   // ---- Properties ----
   app.get("/api/v1/properties", async (c) => {
-    const page = Math.max(1, Number(c.req.query("page")) || 1);
-    const pageSize = Math.min(100, Math.max(1, Number(c.req.query("pageSize")) || 20));
-    const items = await listProperties({
-      state: c.req.query("state") ?? undefined,
-      city: c.req.query("city") ?? undefined,
-      type: c.req.query("type") ?? undefined,
-      search: c.req.query("search") ?? undefined,
-      jurisdictionId: c.req.query("jurisdictionId") ?? undefined,
-      page,
-      pageSize,
-      upcomingOnly: c.req.query("upcomingOnly") === "1",
-      visibleOnly: true,
-    });
-    return c.json(json(items.items, { total: items.total }));
+    return cachePublicResponse(
+      c.req.raw,
+      async () => {
+        const page = Math.max(1, Number(c.req.query("page")) || 1);
+        const pageSize = Math.min(100, Math.max(1, Number(c.req.query("pageSize")) || 20));
+        const items = await listProperties({
+          state: c.req.query("state") ?? undefined,
+          city: c.req.query("city") ?? undefined,
+          type: c.req.query("type") ?? undefined,
+          search: c.req.query("search") ?? undefined,
+          jurisdictionId: c.req.query("jurisdictionId") ?? undefined,
+          page,
+          pageSize,
+          upcomingOnly: c.req.query("upcomingOnly") === "1",
+          visibleOnly: true,
+        });
+        return c.json(json(items.items, { total: items.total }));
+      },
+      30,
+    );
   });
   app.get("/api/v1/properties/:id", async (c) =>
-    c.json(json(await getProperty(c.req.param("id"), { publicOnly: true }))),
+    cachePublicResponse(
+      c.req.raw,
+      async () => c.json(json(await getProperty(c.req.param("id"), { publicOnly: true }))),
+      30,
+    ),
   );
   app.post("/api/v1/admin/properties", async (c) => {
     const ctx = requirePermission(c, "property.create");
@@ -401,15 +499,73 @@ export function createApp(): Hono {
   });
 
   // ---- Auctions ----
-  app.get("/api/v1/auctions", async (c) => {
-    const items = await listPublicAuctions();
-    return c.json(json(items, { total: items.length }));
+  app.get("/api/v1/public/home-summary", async (c) => {
+    const search = c.req.query("search")?.trim() || undefined;
+    const county = c.req.query("county")?.trim() || undefined;
+    const type = c.req.query("type") || undefined;
+    const amount = c.req.query("amount") || undefined;
+    const featuredLotId = c.req.query("featuredLotId") || undefined;
+    const page = positiveIntQuery(c.req.query("page"), 1, 10_000, "Page");
+    const pageSize = positiveIntQuery(c.req.query("pageSize"), 24, 100, "Page size");
+    if (search && search.length > 100) throw new ValidationError("Search cannot exceed 100 characters");
+    if (county && county.length > 120) throw new ValidationError("County cannot exceed 120 characters");
+    if (type && !["residential", "land", "commercial"].includes(type)) {
+      throw new ValidationError("Unsupported property type");
+    }
+    if (amount && !["lt5", "5to15", "gt15"].includes(amount)) {
+      throw new ValidationError("Unsupported amount filter");
+    }
+    if (featuredLotId && featuredLotId.length > 64) {
+      throw new ValidationError("Featured lot identifier is invalid");
+    }
+
+    return cachePublicResponse(
+      c.req.raw,
+      async () =>
+        c.json(
+          json(
+            await getPublicHomeSummary({
+              page,
+              pageSize,
+              search,
+              county,
+              type,
+              amount,
+              featuredLotId,
+            }),
+          ),
+        ),
+      30,
+    );
   });
-  app.get("/api/v1/auctions/:id", async (c) => c.json(json(await getPublicAuction(c.req.param("id")))));
+  app.get("/api/v1/auctions", async (c) => {
+    return cachePublicResponse(
+      c.req.raw,
+      async () => {
+        const items = await listPublicAuctions();
+        return c.json(json(items, { total: items.length }));
+      },
+      15,
+    );
+  });
+  app.get("/api/v1/auctions/:id", async (c) =>
+    cachePublicResponse(
+      c.req.raw,
+      async () => c.json(json(await getPublicAuction(c.req.param("id")))),
+      15,
+    ),
+  );
   app.get("/api/v1/auctions/:id/lots", async (c) => {
     const includeHidden = c.req.query("includeHidden") === "1";
-    if (includeHidden) requirePermission(c, "property.edit");
-    return c.json(json(await listLots(c.req.param("id"), { includeHidden })));
+    if (includeHidden) {
+      requirePermission(c, "property.edit");
+      return c.json(json(await listLots(c.req.param("id"), { includeHidden })));
+    }
+    return cachePublicResponse(
+      c.req.raw,
+      async () => c.json(json(await listLots(c.req.param("id")))),
+      15,
+    );
   });
   app.post("/api/v1/auctions/:id/register", async (c) => {
     const ctx = requireUser(c);
@@ -1038,11 +1194,17 @@ export function createApp(): Hono {
 
   // ---- Public site content (editable pages/settings) ----
   app.get("/api/v1/site-content/:slug", async (c) => {
-    const slug = c.req.param("slug");
-    await checkContentSlug(slug);
-    const content = await getSiteContent(slug);
-    if (!content) return c.json(json({ slug, body: {}, updatedAt: null }));
-    return c.json(json(content));
+    return cachePublicResponse(
+      c.req.raw,
+      async () => {
+        const slug = c.req.param("slug");
+        await checkContentSlug(slug);
+        const content = await getSiteContent(slug);
+        if (!content) return c.json(json({ slug, body: {}, updatedAt: null }));
+        return c.json(json(content));
+      },
+      60,
+    );
   });
 
   // ---- Admin ----

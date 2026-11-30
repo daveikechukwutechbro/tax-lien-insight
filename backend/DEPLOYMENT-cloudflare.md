@@ -10,7 +10,7 @@ Resend / RPC / R2         →  email / USDC verification / file storage
 ```
 
 The backend Worker is verified to bundle via `wrangler deploy --dry-run`
-(696 KB / 150 KB gzip). On Workers, `db/pool.ts` automatically uses
+(current bundle: approximately 1.24 MB / 263 KB gzip). On Workers, `db/pool.ts` automatically uses
 `@neondatabase/serverless`; `pg` is aliased out (`wrangler.jsonc`). All
 SERIALIZABLE transactions and row locks work identically.
 
@@ -53,7 +53,6 @@ npx wrangler secret put USDC_NETWORK
 npx wrangler secret put USDC_TOKEN_CONTRACT
 npx wrangler secret put USDC_CONFIRMATION_THRESHOLD
 npx wrangler secret put BLOCKCHAIN_RPC_URL    # when ready for USDC verification
-npx wrangler secret put CRON_SECRET
 npx wrangler deploy --config wrangler.jsonc
 ```
 
@@ -91,16 +90,28 @@ settings before deploying.
 | staging | Neon `staging` branch | optional second Worker | |
 | production | Neon `main` | Worker above | never seed fake data |
 
-## 6. Scheduled jobs (later)
+## 6. Scheduled jobs and Neon autosuspend
 
-Vercel-style cron becomes a Workers Cron Trigger in `wrangler.jsonc`:
+There is currently no Worker Cron Trigger and no `/api/v1/jobs/tick` route.
+The job service contains auction-scheduler logic, but it is not wired to an
+active trigger; several other job types are placeholders. Do not add a periodic
+`SELECT 1` or other keep-warm request. A future scheduler must run only genuine
+business jobs, have an explicit cadence and failure/retry policy, and be
+evaluated against the Neon compute budget before enabling it.
 
-```jsonc
-"triggers": { "crons": ["*/15 * * * *"] }
-```
+The Worker creates a request-scoped Neon pool and closes it after each request.
+Node development and migration commands use their own pool. Runtime
+`DATABASE_URL` must be the pooled Neon URL; `DATABASE_DIRECT_URL` remains for
+migrations only.
 
-pointing at an authenticated `/api/v1/jobs/tick`-style route protected by
-`CRON_SECRET`. Job handlers are already idempotent.
+The homepage summary returns 24 properties per page and supports server-side
+search and filters, while its headline totals remain global. Public homepage
+summary data and site content may be briefly cached at the Cloudflare edge.
+Homepage/property/auction changes invalidate the default local edge entry, and
+jurisdiction changes invalidate the default geography entries, when possible.
+Filtered pages and remote edge locations can retain a copy until the configured
+TTL expires (up to five minutes for reference data). No user-specific or
+financial response is cached.
 
 ## 7. Free-tier reality check
 
