@@ -101,7 +101,10 @@ export function SiteHeader() {
         </div>
       )}
       <div className="container-tight flex h-14 items-center gap-2 sm:gap-4 md:h-16 lg:gap-8">
-        <Link to={user ? "/dashboard" : "/"} className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
+        <Link
+          to={user ? "/dashboard" : "/"}
+          className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5 lg:flex-initial"
+        >
           {logo ? (
             <img
               src={logo}
@@ -114,7 +117,7 @@ export function SiteHeader() {
             </span>
           )}
           <span className="flex flex-col leading-none">
-            <span className="max-w-[100px] truncate font-display text-[14px] font-700 tracking-tight text-navy sm:max-w-none sm:text-[15px]">
+            <span className="max-w-[calc(100vw-220px)] truncate font-display text-[14px] font-700 tracking-tight text-navy sm:max-w-none sm:text-[15px]">
               <BrandName name={siteName} />
             </span>
             <span className="mt-0.5 hidden text-[9px] font-600 uppercase tracking-[0.28em] text-ink-muted sm:block">
@@ -133,79 +136,6 @@ export function SiteHeader() {
             </Link>
           )}
         </nav>
-
-        {/* Mobile / tablet menu */}
-        <div className="lg:hidden">
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetTrigger asChild>
-              <button
-                type="button"
-                aria-label="Open navigation menu"
-                className="grid size-10 place-items-center rounded-full border border-hairline bg-surface text-ink shadow-sm transition-colors hover:border-navy/40 hover:bg-surface-alt"
-              >
-                <Menu className="size-5" strokeWidth={1.75} />
-              </button>
-            </SheetTrigger>
-            <SheetOverlay />
-            <SheetContent side="left" className="w-[280px] overflow-y-auto">
-              {!loading && !user && (
-                <div className="space-y-2 px-4 pb-4 pt-6">
-                  <SheetClose asChild>
-                    <Link
-                      to="/auth"
-                      className="block w-full rounded-md border border-hairline bg-surface px-4 py-2.5 text-center text-sm font-600 text-navy transition-colors hover:bg-surface-alt"
-                    >
-                      Log in
-                    </Link>
-                  </SheetClose>
-                  <SheetClose asChild>
-                    <Link
-                      to="/auth"
-                      search={{ mode: "signup" }}
-                      className="block w-full rounded-md bg-gold px-4 py-2.5 text-center text-sm font-600 text-navy"
-                    >
-                      Create Account
-                    </Link>
-                  </SheetClose>
-                </div>
-              )}
-              <nav className="flex flex-col gap-1 py-4">
-                {nav.map((item) => (
-                  <MobileNavLink key={item.to + item.label} {...item} />
-                ))}
-                {!loading && user && (
-                  <SheetClose asChild>
-                    <Link
-                      to="/dashboard"
-                      className="rounded-md px-4 py-3 text-sm font-500 text-ink transition-colors hover:bg-surface-alt"
-                      activeProps={{ className: "bg-navy/5 text-navy font-600" }}
-                    >
-                      Dashboard
-                    </Link>
-                  </SheetClose>
-                )}
-              </nav>
-              <div className="border-t border-hairline p-4">
-                <SheetClose asChild>
-                  <Link
-                    to="/about"
-                    className="flex items-center gap-2 text-sm font-500 text-ink-muted transition-colors hover:text-navy"
-                  >
-                    About Us
-                  </Link>
-                </SheetClose>
-                <SheetClose asChild>
-                  <Link
-                    to="/help"
-                    className="mt-3 flex items-center gap-2 text-sm font-500 text-ink-muted transition-colors hover:text-navy"
-                  >
-                    Help &amp; Support
-                  </Link>
-                </SheetClose>
-              </div>
-            </SheetContent>
-          </Sheet>
-        </div>
 
         <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-3 lg:gap-5">
           {loading ? null : user ? (
@@ -265,6 +195,78 @@ export function SiteHeader() {
             </>
           )}
           <ThemeToggle />
+          {/* Keep the menu at the far edge so it cannot collide with the brand. */}
+          <div className="lg:hidden">
+            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+              <SheetTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Open navigation menu"
+                  className="grid size-10 place-items-center rounded-full border border-hairline bg-surface text-ink shadow-sm transition-colors hover:border-navy/40 hover:bg-surface-alt"
+                >
+                  <Menu className="size-5" strokeWidth={1.75} />
+                </button>
+              </SheetTrigger>
+              <SheetOverlay />
+              <SheetContent side="left" className="w-[280px] overflow-y-auto">
+                {!loading && !user && (
+                  <div className="space-y-2 px-4 pb-4 pt-6">
+                    <SheetClose asChild>
+                      <Link
+                        to="/auth"
+                        className="block w-full rounded-md border border-hairline bg-surface px-4 py-2.5 text-center text-sm font-600 text-navy transition-colors hover:bg-surface-alt"
+                      >
+                        Log in
+                      </Link>
+                    </SheetClose>
+                    <SheetClose asChild>
+                      <Link
+                        to="/auth"
+                        search={{ mode: "signup" }}
+                        className="block w-full rounded-md bg-gold px-4 py-2.5 text-center text-sm font-600 text-navy"
+                      >
+                        Create Account
+                      </Link>
+                    </SheetClose>
+                  </div>
+                )}
+                <nav className="flex flex-col gap-1 py-4">
+                  {nav.map((item) => (
+                    <MobileNavLink key={item.to + item.label} {...item} />
+                  ))}
+                  {!loading && user && (
+                    <SheetClose asChild>
+                      <Link
+                        to="/dashboard"
+                        className="rounded-md px-4 py-3 text-sm font-500 text-ink transition-colors hover:bg-surface-alt"
+                        activeProps={{ className: "bg-navy/5 text-navy font-600" }}
+                      >
+                        Dashboard
+                      </Link>
+                    </SheetClose>
+                  )}
+                </nav>
+                <div className="border-t border-hairline p-4">
+                  <SheetClose asChild>
+                    <Link
+                      to="/about"
+                      className="flex items-center gap-2 text-sm font-500 text-ink-muted transition-colors hover:text-navy"
+                    >
+                      About Us
+                    </Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link
+                      to="/help"
+                      className="mt-3 flex items-center gap-2 text-sm font-500 text-ink-muted transition-colors hover:text-navy"
+                    >
+                      Help &amp; Support
+                    </Link>
+                  </SheetClose>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
       </div>
     </header>
