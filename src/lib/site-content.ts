@@ -220,7 +220,7 @@ export const SITE_CONTENT_DEFAULTS = {
       },
       {
         q: "How do I add funds?",
-        a: "From your dashboard, open Account Funds and submit a deposit request. Your bidding balance is funded with USDC while our ACH, wire, and card integrations are completed. Deposits are credited after confirmation.",
+        a: "From your dashboard, open Account Funds and submit a supported voucher for review. Your balance is credited only after an administrator verifies the voucher and confirms settlement.",
       },
       {
         q: "How do I withdraw funds?",

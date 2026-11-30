@@ -42,6 +42,7 @@ import { Route as AdminPropertiesRouteImport } from './routes/admin/properties'
 import { Route as AdminRegistrationsRouteImport } from './routes/admin/registrations'
 import { Route as AdminRolesRouteImport } from './routes/admin/roles'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
+import { Route as AdminVouchersRouteImport } from './routes/admin/vouchers'
 import { Route as AuctionsIdRouteImport } from './routes/auctions.$id'
 import { Route as PropertiesIdRouteImport } from './routes/properties.$id'
 import { Route as StatesStateRouteImport } from './routes/states.$state'
@@ -229,6 +230,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminVouchersRoute = AdminVouchersRouteImport.update({
+  id: '/vouchers',
+  path: '/vouchers',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AuctionsIdRoute = AuctionsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -388,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/auctions/$id': typeof AuctionsIdRoute
   '/properties/$id': typeof PropertiesIdRoute
   '/states/$state': typeof StatesStateRouteWithChildren
@@ -442,6 +449,7 @@ export interface FileRoutesByTo {
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/auctions/$id': typeof AuctionsIdRoute
   '/properties/$id': typeof PropertiesIdRoute
   '/states/$state': typeof StatesStateRouteWithChildren
@@ -500,6 +508,7 @@ export interface FileRoutesById {
   '/admin/registrations': typeof AdminRegistrationsRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/auctions/$id': typeof AuctionsIdRoute
   '/properties/$id': typeof PropertiesIdRoute
   '/states/$state': typeof StatesStateRouteWithChildren
@@ -558,6 +567,7 @@ export interface FileRouteTypes {
     | '/admin/registrations'
     | '/admin/roles'
     | '/admin/users'
+    | '/admin/vouchers'
     | '/auctions/$id'
     | '/properties/$id'
     | '/states/$state'
@@ -612,6 +622,7 @@ export interface FileRouteTypes {
     | '/admin/registrations'
     | '/admin/roles'
     | '/admin/users'
+    | '/admin/vouchers'
     | '/auctions/$id'
     | '/properties/$id'
     | '/states/$state'
@@ -669,6 +680,7 @@ export interface FileRouteTypes {
     | '/admin/registrations'
     | '/admin/roles'
     | '/admin/users'
+    | '/admin/vouchers'
     | '/auctions/$id'
     | '/properties/$id'
     | '/states/$state'
@@ -949,6 +961,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/vouchers': {
+      id: '/admin/vouchers'
+      path: '/vouchers'
+      fullPath: '/admin/vouchers'
+      preLoaderRoute: typeof AdminVouchersRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/auctions/$id': {
       id: '/auctions/$id'
       path: '/$id'
@@ -1176,6 +1195,7 @@ interface AdminRouteRouteChildren {
   AdminRegistrationsRoute: typeof AdminRegistrationsRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  AdminVouchersRoute: typeof AdminVouchersRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminContentPagesRoute: typeof AdminContentPagesRoute
   AdminContentSettingsRoute: typeof AdminContentSettingsRoute
@@ -1195,6 +1215,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminRegistrationsRoute: AdminRegistrationsRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminUsersRoute: AdminUsersRoute,
+  AdminVouchersRoute: AdminVouchersRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminContentPagesRoute: AdminContentPagesRoute,
   AdminContentSettingsRoute: AdminContentSettingsRoute,

@@ -2,6 +2,7 @@ import { getPool } from "../../db/pool.js";
 import { config } from "../../shared/config.js";
 import { ConfigurationError } from "../../shared/errors.js";
 import { randomUUID } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { writeFile, mkdir, readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { logger } from "../../shared/logger.js";
@@ -40,29 +41,142 @@ class S3StorageProvider implements StorageProvider {
     private secretKey: string,
   ) {}
   async putObject(key: string, body: Buffer, mimeType: string) {
-    const url = `${this.endpoint}/${this.bucket}/${key}`;
+    const url = this.objectUrl(key);
+    const date = new Date();
+    const amzDate = date.toISOString().replace(/[:-]|\.\d{3}/g, "");
+    const dateStamp = amzDate.slice(0, 8);
+    const payloadHash = createHash("sha256").update(body).digest("hex");
+    const headers = {
+      "content-type": mimeType,
+      host: url.host,
+      "x-amz-content-sha256": payloadHash,
+      "x-amz-date": amzDate,
+    };
+    const authorization = this.authorization("PUT", url, headers, payloadHash, dateStamp, amzDate);
     const res = await fetch(url, {
       method: "PUT",
-      headers: { "Content-Type": mimeType },
+      headers: {
+        "Content-Type": mimeType,
+        "x-amz-content-sha256": payloadHash,
+        "x-amz-date": amzDate,
+        Authorization: authorization,
+      },
       body,
     });
     if (!res.ok) throw new ConfigurationError("Object storage put failed");
     return { key };
   }
   async getSignedUrl(key: string, expiresSeconds: number) {
-    // A production implementation would use SigV4 signed URLs.
-    return `${this.endpoint}/${this.bucket}/${key}?expires=${expiresSeconds}`;
+    const url = this.objectUrl(key);
+    const date = new Date();
+    const amzDate = date.toISOString().replace(/[:-]|\.\d{3}/g, "");
+    const dateStamp = amzDate.slice(0, 8);
+    const scope = `${dateStamp}/${config.objectStorageRegion}/s3/aws4_request`;
+    const params: Record<string, string> = {
+      "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+      "X-Amz-Credential": `${this.accessKey}/${scope}`,
+      "X-Amz-Date": amzDate,
+      "X-Amz-Expires": String(Math.min(Math.max(Math.floor(expiresSeconds), 1), 604800)),
+      "X-Amz-SignedHeaders": "host",
+    };
+    const canonicalQuery = this.canonicalQuery(params);
+    const canonicalRequest = `GET\n${url.pathname}\n${canonicalQuery}\nhost:${url.host}\n\nhost\nUNSIGNED-PAYLOAD`;
+    const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${this.hash(canonicalRequest)}`;
+    const signature = this.sign(stringToSign, dateStamp);
+    return `${url.origin}${url.pathname}?${canonicalQuery}&X-Amz-Signature=${signature}`;
   }
   async deleteObject(key: string) {
-    const res = await fetch(`${this.endpoint}/${this.bucket}/${key}`, { method: "DELETE" });
+    const url = this.objectUrl(key);
+    const date = new Date();
+    const amzDate = date.toISOString().replace(/[:-]|\.\d{3}/g, "");
+    const dateStamp = amzDate.slice(0, 8);
+    const payloadHash = createHash("sha256").update("").digest("hex");
+    const headers = {
+      host: url.host,
+      "x-amz-content-sha256": payloadHash,
+      "x-amz-date": amzDate,
+    };
+    const authorization = this.authorization("DELETE", url, headers, payloadHash, dateStamp, amzDate);
+    const res = await fetch(url, {
+      method: "DELETE",
+      headers: {
+        "x-amz-content-sha256": payloadHash,
+        "x-amz-date": amzDate,
+        Authorization: authorization,
+      },
+    });
     if (!res.ok) throw new ConfigurationError("Object storage delete failed");
+  }
+
+  private objectUrl(key: string): URL {
+    const endpoint = new URL(this.endpoint);
+    const prefix = endpoint.pathname.split("/").filter(Boolean);
+    const path = [...prefix, this.bucket, ...key.split("/")]
+      .map((part) => this.awsEncode(decodeURIComponent(part)))
+      .join("/");
+    endpoint.pathname = `/${path}`;
+    endpoint.search = "";
+    endpoint.hash = "";
+    return endpoint;
+  }
+
+  private authorization(
+    method: string,
+    url: URL,
+    headers: Record<string, string>,
+    payloadHash: string,
+    dateStamp: string,
+    amzDate: string,
+  ): string {
+    const signedHeaders = Object.keys(headers).sort().join(";");
+    const canonicalHeaders = Object.keys(headers)
+      .sort()
+      .map((name) => `${name}:${headers[name].trim().replace(/\s+/g, " ")}`)
+      .join("\n");
+    const canonicalRequest = `${method}\n${url.pathname}\n\n${canonicalHeaders}\n${signedHeaders}\n${payloadHash}`;
+    const scope = `${dateStamp}/${config.objectStorageRegion}/s3/aws4_request`;
+    const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${this.hash(canonicalRequest)}`;
+    const signature = this.sign(stringToSign, dateStamp);
+    return `AWS4-HMAC-SHA256 Credential=${this.accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+  }
+
+  private canonicalQuery(params: Record<string, string>): string {
+    return Object.entries(params)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, value]) => `${this.awsEncode(key)}=${this.awsEncode(value)}`)
+      .join("&");
+  }
+
+  private awsEncode(value: string): string {
+    return encodeURIComponent(value).replace(/[!'()*]/g, (char) =>
+      `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+  }
+
+  private hash(value: string): string {
+    return createHash("sha256").update(value).digest("hex");
+  }
+
+  private sign(value: string, dateStamp: string): string {
+    const hmac = (key: Buffer | string, data: string) =>
+      createHmac("sha256", key).update(data).digest();
+    const dateKey = hmac(`AWS4${this.secretKey}`, dateStamp);
+    const regionKey = hmac(dateKey, config.objectStorageRegion);
+    const serviceKey = hmac(regionKey, "s3");
+    const signingKey = hmac(serviceKey, "aws4_request");
+    return createHmac("sha256", signingKey).update(value).digest("hex");
   }
 }
 
 let provider: StorageProvider | null = null;
 export function getStorageProvider(): StorageProvider {
   if (provider) return provider;
-  if (config.objectStorageBucket && config.objectStorageAccessKey) {
+  if (
+    config.objectStorageBucket &&
+    config.objectStorageAccessKey &&
+    config.objectStorageSecretKey &&
+    config.objectStorageEndpoint
+  ) {
     provider = new S3StorageProvider(
       config.objectStorageEndpoint,
       config.objectStorageBucket,

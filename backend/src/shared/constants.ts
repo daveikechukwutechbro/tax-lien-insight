@@ -46,6 +46,9 @@ export const PERMISSIONS = [
   "audit.view",
   "content.manage",
   "comms.broadcast",
+  "voucher.review",
+  "voucher.catalog.manage",
+  "voucher.code.view",
   "system.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -83,6 +86,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "audit.view",
     "content.manage",
     "comms.broadcast",
+    "voucher.review",
+    "voucher.catalog.manage",
+    "voucher.code.view",
     "system.manage",
   ],
   super_admin: [
@@ -106,6 +112,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "audit.view",
     "content.manage",
     "comms.broadcast",
+    "voucher.review",
+    "voucher.catalog.manage",
+    "voucher.code.view",
     "system.manage",
   ],
 };

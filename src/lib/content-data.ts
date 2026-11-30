@@ -610,16 +610,16 @@ export const DEFAULT_GUIDES: GuideItem[] = [
   {
     section: "FAQs",
     title: "Payment Methods",
-    summary: "Funding your bidding balance with USDC — bank and card options coming soon.",
+    summary: "Submit a supported voucher for review before your balance is credited.",
     body: [
-      "Your bidding balance is currently funded with USDC (USD Coin), a widely used U.S. dollar-backed stablecoin — 1 USDC is always equal to 1 USD. From the Add Funds page, pick the blockchain network, generate a unique deposit address, and send USDC. Your balance updates once the deposit is confirmed on-chain.",
-      "U.S. bank transfers (ACH and wire) and debit/credit card funding are coming soon while we complete our banking and payment processing integrations. Withdrawals are paid out in USDC to your wallet.",
+      "From the Add Funds page, choose an available voucher brand and submit the voucher code and purchase details. An administrator reviews the submission and confirms settlement before any credit is added to your bidding balance.",
+      "Voucher submissions are not credited automatically. Bank transfers (ACH and wire) are not currently available. Contact support if you have questions about a submitted voucher or withdrawal request.",
     ].join("\n\n"),
     bullets: [
-      "USDC: 1:1 with USD, fast settlement, available 24/7.",
-      "Bank transfers (ACH / wire) and debit/credit cards: coming soon.",
-      "Deposits are verified on-chain before they are credited to your balance.",
-      "Withdrawals are paid out in USDC to your wallet.",
+      "Only supported voucher brands and denominations are accepted.",
+      "Voucher codes are encrypted and reviewed by an administrator.",
+      "No balance is credited until settlement is confirmed.",
+      "Submit withdrawal requests from Account Funds for review.",
     ].join("\n"),
     linkLabel: "Go to Add Funds",
     linkTo: "/dashboard/funds",

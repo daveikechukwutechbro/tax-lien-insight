@@ -7,6 +7,7 @@ import {
   MapPin,
   Activity,
   Wallet,
+  TicketCheck,
   ClipboardCheck,
   BadgeCheck,
   Users,
@@ -41,6 +42,7 @@ const groups: Group[] = [
     items: [
       { to: "/admin/bids", label: "Bids", icon: Activity },
       { to: "/admin/funds", label: "Fund Requests", icon: Wallet },
+      { to: "/admin/vouchers", label: "Voucher Funding", icon: TicketCheck },
       { to: "/admin/registrations", label: "Registrations", icon: ClipboardCheck },
     ],
   },

@@ -81,14 +81,6 @@ import {
 import { listAwardsForAuction, listAwardsForUser } from "../auctions/awards.service.js";
 import { placeBid, listBidsForLot, getUserBids } from "../bids/bids.service.js";
 import { getAccount, getSummary, adjustBalance } from "../funds/funds.service.js";
-import { listDeposits, createDeposit, confirmDeposit } from "../usdc/usdc.service.js";
-import {
-  createOnRampOrder,
-  handleOnRampWebhook,
-  listOnRampOrders,
-  getOnRampOrder,
-  getOnRampPublicConfig,
-} from "../onramp/onramp.service.js";
 import {
   issueCertificate,
   verifyCertificate,
@@ -117,6 +109,26 @@ import { createHash } from "node:crypto";
 import { listAudit, writeAudit, recordAdminAction } from "../audit/audit.service.js";
 import { getPool, transaction } from "../db/pool.js";
 import { cachePublicResponse, invalidatePublicResponseCache } from "./public-cache.js";
+import {
+  approveVoucherSubmission,
+  creditApprovedVoucher,
+  createVoucherSubmission,
+  getAdminVoucherSubmission,
+  getPublicVoucherCatalogLogoUrl,
+  getVoucherReceiptUrl,
+  listAdminVoucherCatalog,
+  listAdminVoucherSubmissions,
+  listMyVoucherSubmissions,
+  listPublicVoucherCatalog,
+  markAwaitingExchange,
+  rejectVoucherSubmission,
+  revealVoucherCode,
+  saveVoucherCatalog,
+  startVoucherReview,
+  uploadVoucherCatalogLogo,
+  type VoucherCatalogInput,
+  type VoucherSubmissionInput,
+} from "../vouchers/vouchers.service.js";
 
 function json<T>(data: T, meta: Record<string, unknown> = {}): ApiEnvelope<T> {
   return ok(data, meta);
@@ -153,6 +165,8 @@ function isPublicRead(c: Context): boolean {
     path === "/api/v1/properties" ||
     path === "/api/v1/auctions" ||
     path === "/api/v1/public/home-summary" ||
+    path === "/api/v1/public/vouchers/catalog" ||
+    /^\/api\/v1\/public\/vouchers\/catalog\/[^/]+\/logo$/.test(path) ||
     /^\/api\/v1\/jurisdictions\/[^/]+\/rules$/.test(path) ||
     /^\/api\/v1\/properties\/[^/]+$/.test(path) ||
     /^\/api\/v1\/auctions\/[^/]+$/.test(path) ||
@@ -223,13 +237,6 @@ export function createApp(): Hono {
         timestamp: new Date().toISOString(),
       }),
     );
-  });
-
-  // ---- Provider webhooks (public; verified by signature + on-chain check) ----
-  app.post("/api/v1/webhooks/transak", async (c) => {
-    const raw = await c.req.text();
-    const result = await handleOnRampWebhook(c.req.raw.headers, raw);
-    return c.json(json(result));
   });
 
   // ---- Auth ----
@@ -537,6 +544,14 @@ export function createApp(): Hono {
         ),
       30,
     );
+  });
+  app.get("/api/v1/public/vouchers/catalog", async (c) =>
+    c.json(json(await listPublicVoucherCatalog())),
+  );
+  app.get("/api/v1/public/vouchers/catalog/:id/logo", async (c) => {
+    const url = await getPublicVoucherCatalogLogoUrl(c.req.param("id"));
+    c.header("Cache-Control", "public, max-age=240");
+    return c.redirect(url, 302);
   });
   app.get("/api/v1/auctions", async (c) => {
     return cachePublicResponse(
@@ -1063,63 +1078,24 @@ export function createApp(): Hono {
     return c.json(json(rows[0] ?? null));
   });
 
-  // ---- USDC deposits (user-initiated) ----
-  app.post("/api/v1/usdc/deposits", async (c) => {
+  // ---- Manual voucher funding ----
+  app.get("/api/v1/my/vouchers", async (c) => {
     const ctx = requireUser(c);
-    const body = await c.req.json().catch(() => ({}));
-    const network = body.networkCode ?? config.usdcNetwork;
-    const token = body.tokenSymbol ?? "USDC";
-    const res = await createDeposit(ctx.userId, {
-      networkCode: network,
-      tokenSymbol: token,
-      expectedAmountCents: body.expectedAmountCents != null ? Math.round(Number(body.expectedAmountCents)) : undefined,
-      transactionHash: body.transactionHash,
-      idempotencyKey: body.idempotencyKey,
-    });
+    return c.json(json(await listMyVoucherSubmissions(ctx.userId)));
+  });
+  app.post("/api/v1/vouchers/submissions", async (c) => {
+    const ctx = requireUser(c);
+    let body: VoucherSubmissionInput;
     try {
-      await dispatchEvent(
-        "USDC_DEPOSIT_CREATED",
-        {
-          depositId: res.depositId ?? null,
-          amountCents: body.expectedAmountCents != null ? Math.round(Number(body.expectedAmountCents)) : null,
-          networkCode: network,
-          link: "/dashboard/funds",
-        },
-        { userId: ctx.userId },
-      );
-    } catch (err) {
-      logger.warn("Notification dispatch failed for deposit", { error: (err as Error).message });
+      body = (await c.req.json()) as VoucherSubmissionInput;
+    } catch {
+      throw new ValidationError("A valid voucher submission is required");
     }
-    return c.json(json(res), 201);
-  });
-  app.get("/api/v1/my/usdc/deposits", async (c) => {
-    const ctx = requireUser(c);
-    return c.json(json(await listDeposits(ctx.userId)));
-  });
-
-  // ---- Card / fiat on-ramp (buy USDC with a debit/credit card) ----
-  app.get("/api/v1/onramp/config", async (c) => {
-    return c.json(json(getOnRampPublicConfig()));
-  });
-  app.post("/api/v1/onramp/orders", async (c) => {
-    const ctx = requireUser(c);
-    if (!rateLimit(c, "onramp", 20)) {
-      const f = fail("RATE_LIMITED", "Too many card funding attempts", 429);
-      return c.json(f.body, 429);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new ValidationError("A valid voucher submission is required");
     }
-    const body = await c.req.json().catch(() => ({}));
-    const cents = Math.round(Number(body.fiatAmountCents));
-    if (!Number.isFinite(cents) || cents <= 0) throw new ValidationError("fiatAmountCents is required");
-    const res = await createOnRampOrder(ctx.userId, { fiatAmountCents: cents, email: body.email });
-    return c.json(json(res), 201);
-  });
-  app.get("/api/v1/my/onramp/orders", async (c) => {
-    const ctx = requireUser(c);
-    return c.json(json(await listOnRampOrders(ctx.userId)));
-  });
-  app.get("/api/v1/my/onramp/orders/:id", async (c) => {
-    const ctx = requireUser(c);
-    return c.json(json(await getOnRampOrder(ctx.userId, c.req.param("id"))));
+    const result = await createVoucherSubmission(body, ctx);
+    return c.json(json(result), 201);
   });
 
   // ---- Payments / invoices ----
@@ -1334,14 +1310,91 @@ export function createApp(): Hono {
     const { rows } = await getPool().query(`SELECT * FROM ledger_entries ORDER BY created_at DESC LIMIT 200`);
     return c.json(json(rows));
   });
-  app.get("/api/v1/admin/deposits", async (c) => {
-    requirePermission(c, "funds.view");
-    return c.json(json(await listDeposits()));
+  app.get("/api/v1/admin/vouchers/catalog", async (c) => {
+    requirePermission(c, "voucher.catalog.manage");
+    return c.json(json(await listAdminVoucherCatalog()));
   });
-  app.post("/api/v1/admin/deposits/:id/confirm", async (c) => {
-    requirePermission(c, "funds.view");
-    const res = await confirmDeposit(c.req.param("id"));
-    return c.json(json(res));
+  app.post("/api/v1/admin/vouchers/catalog", async (c) => {
+    const ctx = requirePermission(c, "voucher.catalog.manage");
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new ValidationError("A valid voucher brand is required");
+    }
+    return c.json(json(await saveVoucherCatalog(body as VoucherCatalogInput, ctx)), 201);
+  });
+  app.put("/api/v1/admin/vouchers/catalog/:id", async (c) => {
+    const ctx = requirePermission(c, "voucher.catalog.manage");
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new ValidationError("A valid voucher brand is required");
+    }
+    return c.json(
+      json(await saveVoucherCatalog({ ...(body as VoucherCatalogInput), id: c.req.param("id") }, ctx)),
+    );
+  });
+  app.post("/api/v1/admin/vouchers/catalog/:id/logo", async (c) => {
+    const ctx = requirePermission(c, "voucher.catalog.manage");
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new ValidationError("A valid image upload is required");
+    }
+    return c.json(
+      json(await uploadVoucherCatalogLogo(c.req.param("id"), body, ctx)),
+    );
+  });
+  app.get("/api/v1/admin/vouchers", async (c) => {
+    requirePermission(c, "voucher.review");
+    return c.json(
+      json(
+        await listAdminVoucherSubmissions({
+          status: c.req.query("status"),
+          catalogId: c.req.query("catalogId"),
+          search: c.req.query("search"),
+          from: c.req.query("from"),
+          to: c.req.query("to"),
+        }),
+      ),
+    );
+  });
+  app.get("/api/v1/admin/vouchers/:id/code", async (c) => {
+    const ctx = requirePermission(c, "voucher.code.view");
+    return c.json(json({ code: await revealVoucherCode(c.req.param("id"), ctx) }));
+  });
+  app.get("/api/v1/admin/vouchers/:id/receipt", async (c) => {
+    const ctx = requirePermission(c, "voucher.review");
+    return c.json(json({ url: await getVoucherReceiptUrl(c.req.param("id"), ctx) }));
+  });
+  app.post("/api/v1/admin/vouchers/:id/review/start", async (c) => {
+    const ctx = requirePermission(c, "voucher.review");
+    const body = await c.req.json().catch(() => ({}));
+    return c.json(json(await startVoucherReview(c.req.param("id"), ctx, body.note)));
+  });
+  app.post("/api/v1/admin/vouchers/:id/review/await-exchange", async (c) => {
+    const ctx = requirePermission(c, "voucher.review");
+    const body = await c.req.json().catch(() => ({}));
+    return c.json(json(await markAwaitingExchange(c.req.param("id"), ctx, body.note)));
+  });
+  app.post("/api/v1/admin/vouchers/:id/review/approve", async (c) => {
+    const ctx = requirePermission(c, "voucher.review");
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object") throw new ValidationError("Settlement details are required");
+    return c.json(json(await approveVoucherSubmission(c.req.param("id"), ctx, body)));
+  });
+  app.post("/api/v1/admin/vouchers/:id/review/reject", async (c) => {
+    const ctx = requirePermission(c, "voucher.review");
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object") throw new ValidationError("A rejection reason is required");
+    return c.json(
+      json(await rejectVoucherSubmission(c.req.param("id"), ctx, body.reason, body.note)),
+    );
+  });
+  app.post("/api/v1/admin/vouchers/:id/credit", async (c) => {
+    const ctx = requirePermission(c, "voucher.review");
+    return c.json(json(await creditApprovedVoucher(c.req.param("id"), ctx)));
+  });
+  app.get("/api/v1/admin/vouchers/:id", async (c) => {
+    requirePermission(c, "voucher.review");
+    return c.json(json(await getAdminVoucherSubmission(c.req.param("id"))));
   });
   app.get("/api/v1/admin/certificates", async (c) => {
     requireAdmin(c);

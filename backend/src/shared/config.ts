@@ -42,6 +42,7 @@ export const config = {
   ),
 
   authSecret: str("AUTH_SECRET", "insecure-dev-secret-change-me-please-32chars"),
+  voucherEncryptionKey: str("VOUCHER_ENCRYPTION_KEY"),
   sessionCookieName: str("SESSION_COOKIE_NAME", "tli_session"),
   sessionTtlSeconds: int("SESSION_TTL_SECONDS", 86400),
   cookieDomain: str("COOKIE_DOMAIN", ""),
@@ -78,6 +79,7 @@ export const config = {
   usdcSettlementAddressProceeds: str("USDC_SETTLEMENT_ADDRESS_PROCEEDS"),
 
   objectStorageEndpoint: str("OBJECT_STORAGE_ENDPOINT"),
+  objectStorageRegion: str("OBJECT_STORAGE_REGION", "auto"),
   objectStorageBucket: str("OBJECT_STORAGE_BUCKET"),
   objectStorageAccessKey: str("OBJECT_STORAGE_ACCESS_KEY"),
   objectStorageSecretKey: str("OBJECT_STORAGE_SECRET_KEY"),

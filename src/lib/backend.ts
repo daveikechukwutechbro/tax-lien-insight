@@ -50,10 +50,18 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   return {
     bids: s.bids,
     awards: { count: s.awards.count, principalValue: num(s.awards.principalValue) },
-    funds: { available: num(s.funds.available), held: num(s.funds.held), pending: num(s.funds.pending) },
+    funds: {
+      available: num(s.funds.available),
+      held: num(s.funds.held),
+      pending: num(s.funds.pending),
+    },
     payments: { pending: num(s.payments.pending), paid: num(s.payments.paid) },
     certificates: s.certificates,
-    redemptions: { active: s.redemptions.active, completed: s.redemptions.completed, realizedInterest: num(s.redemptions.realizedInterest) },
+    redemptions: {
+      active: s.redemptions.active,
+      completed: s.redemptions.completed,
+      realizedInterest: num(s.redemptions.realizedInterest),
+    },
   };
 }
 
@@ -138,7 +146,13 @@ export type WatchedProperty = {
 };
 
 export async function getWatchlist(): Promise<WatchedProperty[]> {
-  const rows = await request<(WatchedProperty & { starting_rate: number | string | null; current_rate: number | string | null })[]>("/api/v1/my/watchlist");
+  const rows =
+    await request<
+      (WatchedProperty & {
+        starting_rate: number | string | null;
+        current_rate: number | string | null;
+      })[]
+    >("/api/v1/my/watchlist");
   return rows.map((w) => ({
     ...w,
     starting_rate: w.starting_rate != null ? Number(w.starting_rate) : null,
@@ -152,7 +166,11 @@ export async function removeWatchlistItem(id: string): Promise<void> {
 
 export type FundsSummary = { available: number; held: number; pending: number };
 export async function getFunds(): Promise<FundsSummary> {
-  const s = await request<{ available: number | string; held: number | string; pending: number | string }>("/api/v1/my/funds");
+  const s = await request<{
+    available: number | string;
+    held: number | string;
+    pending: number | string;
+  }>("/api/v1/my/funds");
   return {
     available: Number(s.available) || 0,
     held: Number(s.held) || 0,
@@ -160,73 +178,59 @@ export async function getFunds(): Promise<FundsSummary> {
   };
 }
 
-export type Deposit = {
+export type VoucherCatalogItem = {
   id: string;
-  network_code: string;
-  asset_symbol: string;
+  name: string;
+  description: string;
+  logo_url: string | null;
+  purchase_url: string;
+  country_code: string;
+  currency: string;
+  voucher_type: string;
+  denominations_cents: number[];
+  minimum_amount_cents: number;
+  maximum_amount_cents: number;
+  instructions: string;
+  receipt_required: boolean;
+};
+
+export type VoucherSubmission = {
+  id: string;
+  transaction_reference: string;
+  brand_name: string;
+  face_value_cents: number;
+  currency: string;
   status: string;
-  expected_amount: number | null;
+  rejection_reason: string | null;
+  customer_credit_cents: number | null;
   created_at: string;
+  credited_at: string | null;
 };
-export async function getDeposits(): Promise<Deposit[]> {
-  const rows = await request<Deposit[]>("/api/v1/my/usdc/deposits");
-  return rows.map((d) => ({ ...d, expected_amount: d.expected_amount != null ? Number(d.expected_amount) / 100 : null }));
-}
-export async function createUsdcDeposit(input: {
-  networkCode: string;
-  tokenSymbol?: string;
-  expectedAmountCents: number;
-}): Promise<{ id: string; status: string }> {
-  const res = await request<{ depositId: string; status: string }>("/api/v1/usdc/deposits", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  return { id: res.depositId, status: res.status };
+
+export async function getVoucherCatalog(): Promise<VoucherCatalogItem[]> {
+  return request<VoucherCatalogItem[]>("/api/v1/public/vouchers/catalog");
 }
 
-export type OnRampConfig = {
-  configured: boolean;
-  provider: string;
-  minCents: number;
-  maxCents: number;
-  fiatCurrency: string;
-  cryptoSymbol: string;
-  network: string;
-  onChainVerification: boolean;
-};
-export async function getOnRampConfig(): Promise<OnRampConfig> {
-  return request<OnRampConfig>("/api/v1/onramp/config");
+export async function getMyVoucherSubmissions(): Promise<VoucherSubmission[]> {
+  return request<VoucherSubmission[]>("/api/v1/my/vouchers");
 }
 
-export type OnRampOrder = {
-  id: string;
-  status: string;
-  provider: string;
-  providerOrderId: string | null;
-  fiatAmountCents: number;
-  fiatCurrency: string;
-  cryptoSymbol: string;
-  network: string;
-  quotedCryptoCents: number | null;
-  deliveredCryptoCents: number | null;
-  transactionHash: string | null;
-  failureReason: string | null;
-  createdAt: string;
-  completedAt: string | null;
-  creditedAt: string | null;
-};
-export async function getOnRampOrders(): Promise<OnRampOrder[]> {
-  return request<OnRampOrder[]>("/api/v1/my/onramp/orders");
-}
-
-export async function createOnRampOrder(input: {
-  fiatAmountCents: number;
-  email?: string;
-}): Promise<{ orderId: string; status: string; widgetUrl: string }> {
-  return request<{ orderId: string; status: string; widgetUrl: string }>("/api/v1/onramp/orders", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
+export async function submitVoucher(input: {
+  catalogId: string;
+  countryCode: string;
+  currency: string;
+  faceValueCents: number;
+  voucherCode: string;
+  purchaseReference?: string;
+  customerNote?: string;
+  receipt?: { base64: string; mimeType: string; fileName: string };
+  authorized: boolean;
+  notCreditedAcknowledged: boolean;
+}): Promise<{ id: string; transaction_reference: string; status: string }> {
+  return request<{ id: string; transaction_reference: string; status: string }>(
+    "/api/v1/vouchers/submissions",
+    { method: "POST", body: JSON.stringify(input) },
+  );
 }
 
 export type Invoice = {
@@ -275,7 +279,14 @@ export type SavedSearch = {
 };
 export async function getSavedSearches(): Promise<SavedSearch[]> {
   const rows = await request<
-    { id: string; name: string; filters_json?: string | null; query?: string | null; alerts_enabled: boolean; created_at: string }[]
+    {
+      id: string;
+      name: string;
+      filters_json?: string | null;
+      query?: string | null;
+      alerts_enabled: boolean;
+      created_at: string;
+    }[]
   >("/api/v1/my/saved-searches");
   return rows.map((r) => {
     let filters: Record<string, string | boolean | undefined> = {};
@@ -285,10 +296,20 @@ export async function getSavedSearches(): Promise<SavedSearch[]> {
     } catch {
       filters = {};
     }
-    return { id: r.id, name: r.name, filters, alerts_enabled: Boolean(r.alerts_enabled), created_at: r.created_at };
+    return {
+      id: r.id,
+      name: r.name,
+      filters,
+      alerts_enabled: Boolean(r.alerts_enabled),
+      created_at: r.created_at,
+    };
   });
 }
-export async function saveSearch(input: { name: string; filters?: Record<string, unknown>; alertsEnabled?: boolean }): Promise<string> {
+export async function saveSearch(input: {
+  name: string;
+  filters?: Record<string, unknown>;
+  alertsEnabled?: boolean;
+}): Promise<string> {
   const res = await request<{ id: string }>("/api/v1/saved-searches", {
     method: "POST",
     body: JSON.stringify(input),
@@ -311,7 +332,10 @@ export async function getMessages(): Promise<Message[]> {
   return rows;
 }
 export async function sendMessage(input: { body: string; subject?: string }): Promise<void> {
-  await request<{ id: string }>("/api/v1/messages", { method: "POST", body: JSON.stringify(input) });
+  await request<{ id: string }>("/api/v1/messages", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
 export type KycStatus = {
@@ -324,7 +348,9 @@ export type KycStatus = {
 export async function getKycStatus(): Promise<KycStatus> {
   return request<KycStatus>("/api/v1/kyc/status");
 }
-export async function submitKyc(documents: { documentType: string; documentId: string }[]): Promise<string> {
+export async function submitKyc(
+  documents: { documentType: string; documentId: string }[],
+): Promise<string> {
   const res = await request<{ id: string }>("/api/v1/kyc/submit", {
     method: "POST",
     body: JSON.stringify({ documents }),
@@ -413,7 +439,9 @@ export async function getUpcomingAuctions(): Promise<UpcomingAuction[]> {
 }
 
 export async function registerForAuction(auctionId: string): Promise<void> {
-  await request<{ registered: boolean }>(`/api/v1/auctions/${auctionId}/register`, { method: "POST" });
+  await request<{ registered: boolean }>(`/api/v1/auctions/${auctionId}/register`, {
+    method: "POST",
+  });
 }
 
 export type AuctionLot = {
@@ -459,7 +487,8 @@ export async function getAuctionLots(
     minimum_rate: Number(l.minimum_rate) || 0,
     taxes_owed: Number(l.taxes_owed) || 0,
     tax_year: l.tax_year ?? null,
-    redemption_period_months: l.redemption_period_months != null ? Number(l.redemption_period_months) : 12,
+    redemption_period_months:
+      l.redemption_period_months != null ? Number(l.redemption_period_months) : 12,
     address: l.address ?? null,
     city: l.city ?? null,
     state: l.state ?? null,
@@ -579,7 +608,9 @@ export async function getAuction(id: string): Promise<AuctionApi> {
   return mapAuction(await request<RawAuction>(`/api/v1/auctions/${id}`));
 }
 
-export async function getAuctionDetail(id: string): Promise<{ auction: AuctionApi; lots: AuctionLot[] }> {
+export async function getAuctionDetail(
+  id: string,
+): Promise<{ auction: AuctionApi; lots: AuctionLot[] }> {
   const [auction, lots] = await Promise.all([getAuction(id), getAuctionLots(id)]);
   return { auction, lots };
 }
@@ -655,9 +686,7 @@ export async function getProperty(id: string): Promise<RawProperty> {
 
 export async function getProperties(filters: PropertyFilters = {}): Promise<RawProperty[]> {
   const qs = propertySearchParams(filters);
-  const data = await request<RawProperty[]>(
-    `/api/v1/properties${qs ? `?${qs}` : ""}`,
-  );
+  const data = await request<RawProperty[]>(`/api/v1/properties${qs ? `?${qs}` : ""}`);
   return data ?? [];
 }
 
@@ -665,13 +694,11 @@ export async function getPropertiesPage(
   filters: PropertyFilters = {},
 ): Promise<{ items: RawProperty[]; total: number }> {
   const qs = propertySearchParams(filters);
-  const response = await requestWithMeta<RawProperty[]>(
-    `/api/v1/properties${qs ? `?${qs}` : ""}`,
-  );
+  const response = await requestWithMeta<RawProperty[]>(`/api/v1/properties${qs ? `?${qs}` : ""}`);
   const total = Number(response.meta.total);
   return {
     items: response.data ?? [],
-    total: Number.isFinite(total) ? total : response.data?.length ?? 0,
+    total: Number.isFinite(total) ? total : (response.data?.length ?? 0),
   };
 }
 
@@ -713,7 +740,9 @@ export async function getCounties(): Promise<County[]> {
       jurisdictionType: (r.jurisdiction_type as string) ?? "county",
       status: (r.status as string) ?? "active",
     }))
-    .sort((a, b) => `${a.stateCode ?? ""} ${a.name}`.localeCompare(`${b.stateCode ?? ""} ${b.name}`));
+    .sort((a, b) =>
+      `${a.stateCode ?? ""} ${a.name}`.localeCompare(`${b.stateCode ?? ""} ${b.name}`),
+    );
 }
 
 export type RawLot = {
@@ -745,12 +774,17 @@ export async function getLot(id: string): Promise<RawLot> {
     current_rate: row.current_rate != null ? Number(row.current_rate) : null,
     minimum_rate: Number(row.minimum_rate) || 0,
     taxes_owed: Number(row.taxes_owed) || 0,
-    redemption_period_months: row.redemption_period_months != null ? Number(row.redemption_period_months) : 12,
+    redemption_period_months:
+      row.redemption_period_months != null ? Number(row.redemption_period_months) : 12,
   };
 }
 
-export async function getLotEligibility(lotId: string): Promise<{ eligible: boolean; reasons: string[] }> {
-  return request<{ eligible: boolean; reasons: string[] }>(`/api/v1/auction-lots/${lotId}/eligibility`);
+export async function getLotEligibility(
+  lotId: string,
+): Promise<{ eligible: boolean; reasons: string[] }> {
+  return request<{ eligible: boolean; reasons: string[] }>(
+    `/api/v1/auction-lots/${lotId}/eligibility`,
+  );
 }
 
 export async function placeBidApi(input: {
@@ -759,20 +793,26 @@ export async function placeBidApi(input: {
   amount: number;
   idempotencyKey?: string;
 }): Promise<{ bidId: string }> {
-  const res = await request<{ bidId?: string; id?: string }>(`/api/v1/auction-lots/${input.lotId}/bids`, {
-    method: "POST",
-    body: JSON.stringify({
-      rate: input.rate,
-      amount: input.amount / 100,
-      idempotencyKey: input.idempotencyKey,
-    }),
-  });
+  const res = await request<{ bidId?: string; id?: string }>(
+    `/api/v1/auction-lots/${input.lotId}/bids`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        rate: input.rate,
+        amount: input.amount / 100,
+        idempotencyKey: input.idempotencyKey,
+      }),
+    },
+  );
   return { bidId: res.bidId ?? res.id ?? "" };
 }
 
 // ---- Watchlist (write) ----
 
-export async function addWatchItem(input: { lotId?: string; auctionId?: string }): Promise<string | null> {
+export async function addWatchItem(input: {
+  lotId?: string;
+  auctionId?: string;
+}): Promise<string | null> {
   const res = await request<{ id: string | null }>("/api/v1/watchlist", {
     method: "POST",
     body: JSON.stringify(input),
@@ -800,7 +840,9 @@ export async function markNotificationRead(id: string): Promise<void> {
   await request<{ read: boolean }>(`/api/v1/my/notifications/${id}/read`, { method: "PATCH" });
 }
 export async function markAllNotificationsRead(): Promise<number> {
-  const res = await request<{ marked: number }>("/api/v1/my/notifications/read-all", { method: "POST" });
+  const res = await request<{ marked: number }>("/api/v1/my/notifications/read-all", {
+    method: "POST",
+  });
   return res.marked ?? 0;
 }
 
@@ -844,7 +886,10 @@ export async function createAdminProperty(input: PropertyInput): Promise<string>
   });
   return res.id;
 }
-export async function updateAdminProperty(id: string, patch: Partial<PropertyInput>): Promise<void> {
+export async function updateAdminProperty(
+  id: string,
+  patch: Partial<PropertyInput>,
+): Promise<void> {
   await request<{ id: string }>(`/api/v1/admin/properties/${id}`, {
     method: "PATCH",
     body: JSON.stringify(patch),
@@ -914,7 +959,11 @@ const AUCTION_TRANSITION_ROUTES: Record<string, Record<string, string>> = {
   archived: {},
 };
 
-export async function transitionAdminAuction(id: string, from: string, to: string): Promise<AdminAuction> {
+export async function transitionAdminAuction(
+  id: string,
+  from: string,
+  to: string,
+): Promise<AdminAuction> {
   const route = AUCTION_TRANSITION_ROUTES[from]?.[to];
   if (!route) {
     throw new AuthError("INVALID_TRANSITION", `Cannot move auction from "${from}" to "${to}"`, 422);
@@ -1033,7 +1082,10 @@ export type AdminJurisdiction = {
   created_at: string | null;
 };
 
-export async function getAdminJurisdictions(): Promise<{ jurisdictions: AdminJurisdiction[]; states: { id: string; code: string; name: string; status: string }[] }> {
+export async function getAdminJurisdictions(): Promise<{
+  jurisdictions: AdminJurisdiction[];
+  states: { id: string; code: string; name: string; status: string }[];
+}> {
   return request(`/api/v1/admin/jurisdictions`);
 }
 export async function createAdminJurisdiction(input: {
@@ -1058,7 +1110,9 @@ export async function updateAdminJurisdiction(
   });
 }
 export async function deactivateAdminJurisdiction(id: string): Promise<void> {
-  await request<{ id: string; deactivated: boolean }>(`/api/v1/admin/jurisdictions/${id}`, { method: "DELETE" });
+  await request<{ id: string; deactivated: boolean }>(`/api/v1/admin/jurisdictions/${id}`, {
+    method: "DELETE",
+  });
 }
 
 // ---- Site content ----
@@ -1090,7 +1144,10 @@ export async function getSiteContent(slug: string): Promise<SiteContent> {
 export async function getAdminSiteContent(): Promise<SiteContent[]> {
   return request<SiteContent[]>("/api/v1/admin/site-content");
 }
-export async function saveAdminSiteContent(slug: string, body: Record<string, unknown>): Promise<SiteContent> {
+export async function saveAdminSiteContent(
+  slug: string,
+  body: Record<string, unknown>,
+): Promise<SiteContent> {
   return request<SiteContent>(`/api/v1/admin/site-content/${slug}`, {
     method: "PUT",
     body: JSON.stringify(body),
@@ -1111,7 +1168,10 @@ export type AdminPermission = {
   description: string | null;
 };
 
-export async function getAdminRoles(): Promise<{ roles: AdminRole[]; permissions: AdminPermission[] }> {
+export async function getAdminRoles(): Promise<{
+  roles: AdminRole[];
+  permissions: AdminPermission[];
+}> {
   return request("/api/v1/admin/roles");
 }
 export async function saveAdminRolePermissions(
@@ -1138,13 +1198,21 @@ export type AdminUser = {
 export async function getAdminUsers(): Promise<AdminUser[]> {
   return request<AdminUser[]>("/api/v1/admin/users");
 }
-export async function setAdminUserStatus(id: string, status: string, reason?: string): Promise<void> {
+export async function setAdminUserStatus(
+  id: string,
+  status: string,
+  reason?: string,
+): Promise<void> {
   await request<{ id: string; status: string }>(`/api/v1/admin/users/${id}/status`, {
     method: "PATCH",
     body: JSON.stringify({ status, reason }),
   });
 }
-export async function setAdminUserRole(id: string, role: string, action: "add" | "remove"): Promise<void> {
+export async function setAdminUserRole(
+  id: string,
+  role: string,
+  action: "add" | "remove",
+): Promise<void> {
   await request<{ id: string }>(`/api/v1/admin/users/${id}/role`, {
     method: "PATCH",
     body: JSON.stringify({ role, action }),
