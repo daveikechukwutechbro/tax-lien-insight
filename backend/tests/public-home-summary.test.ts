@@ -72,6 +72,10 @@ describe("public homepage summary", () => {
     expect(statements[0]).toContain("p.is_visible = true");
     expect(statements[0]).toContain("a.status IN ('scheduled','registration_open','registration_closed','live')");
     expect(statements[0]).toContain("LIMIT $1 OFFSET $2");
+    expect(statements[0]).toMatch(
+      /FROM property_totals\s+CROSS JOIN auction_totals\s+CROSS JOIN filtered_totals/,
+    );
+    expect(statements[0]).toContain("filtered_totals.matching_properties");
     expect(parameters).toEqual([
       24,
       0,
@@ -91,10 +95,61 @@ describe("public homepage summary", () => {
       pageSize: 24,
       totalPages: 1,
       counties: ["Example County"],
-      properties: [
-        property,
-      ],
+      properties: [property],
       featuredProperty: property,
+    });
+  });
+
+  it("returns empty filtered results while preserving the unfiltered aggregates", async () => {
+    let statement = "";
+    let parameters: unknown[] = [];
+    const fakePool: DbPool = {
+      async query<R = any>(text: string, values?: unknown[]): Promise<DbQueryResult<R>> {
+        statement = text;
+        parameters = values ?? [];
+        return {
+          rows: [
+            {
+              total_properties: 3,
+              total_taxes_owed: 1_250_000,
+              total_counties: 2,
+              next_starts_at: null,
+              matching_properties: 0,
+              counties: ["North County", "South County"],
+              properties: [],
+              featured_property: null,
+            } as R,
+          ],
+          rowCount: 1,
+        };
+      },
+      async connect() {
+        throw new Error("This query should not open a transaction");
+      },
+      async end() {},
+      on() {},
+    };
+    setPool(fakePool);
+
+    const summary = await getPublicHomeSummary({
+      page: 2,
+      pageSize: 24,
+      county: "No Matching County",
+    });
+
+    expect(statement).toMatch(
+      /FROM property_totals\s+CROSS JOIN auction_totals\s+CROSS JOIN filtered_totals/,
+    );
+    expect(parameters).toEqual([24, 24, null, "No Matching County", null, null, null]);
+    expect(summary).toMatchObject({
+      totalProperties: 3,
+      totalCounties: 2,
+      totalTaxesOwed: 1_250_000,
+      matchingProperties: 0,
+      page: 2,
+      totalPages: 1,
+      properties: [],
+      featuredProperty: null,
     });
   });
 });

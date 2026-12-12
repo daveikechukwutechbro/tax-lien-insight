@@ -244,7 +244,8 @@ export async function getPublicHomeSummary(
              WHERE featured.lien_id::text = $7::text
              LIMIT 1) AS featured_property
      FROM property_totals
-     CROSS JOIN auction_totals`,
+     CROSS JOIN auction_totals
+     CROSS JOIN filtered_totals`,
     [
       options.pageSize,
       (options.page - 1) * options.pageSize,

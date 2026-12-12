@@ -528,20 +528,39 @@ export function createApp(): Hono {
 
     return cachePublicResponse(
       c.req.raw,
-      async () =>
-        c.json(
-          json(
-            await getPublicHomeSummary({
-              page,
-              pageSize,
-              search,
-              county,
-              type,
-              amount,
-              featuredLotId,
-            }),
-          ),
-        ),
+      async () => {
+        try {
+          const summary = await getPublicHomeSummary({
+            page,
+            pageSize,
+            search,
+            county,
+            type,
+            amount,
+            featuredLotId,
+          });
+          return c.json(json(summary));
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Unknown database error";
+          const errorCode =
+            typeof error === "object" && error !== null && "code" in error &&
+            typeof error.code === "string"
+              ? error.code
+              : "UNKNOWN";
+          logger.error("Public homepage summary query failed", {
+            errorName: error instanceof Error ? error.name : "UnknownError",
+            errorCode,
+            errorMessage: message
+              .replace(/(postgres(?:ql)?:\/\/)[^@\s]+@/gi, "$1[redacted]@")
+              .slice(0, 300),
+          });
+          throw new AppError(
+            "INTERNAL_ERROR",
+            "We're temporarily unable to load the upcoming auctions. Please try again shortly.",
+            500,
+          );
+        }
+      },
       30,
     );
   });

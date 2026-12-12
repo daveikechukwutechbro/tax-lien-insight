@@ -101,11 +101,11 @@ export const Route = createFileRoute("/")({
     };
   },
   component: HomePage,
-  errorComponent: ({ error }) => (
+  errorComponent: () => (
     <div className="container-tight py-20 text-center">
       <h1 className="font-display text-2xl font-600 text-navy">We couldn't load auctions</h1>
       <p className="mt-2 text-sm text-ink-muted">
-        {error instanceof Error ? error.message : "Please try again in a moment."}
+        We're temporarily unable to load the upcoming auctions. Please try again shortly.
       </p>
     </div>
   ),
@@ -129,7 +129,7 @@ function HomePage() {
 
   const featuredLotId =
     typeof content.featuredLotId === "string" ? content.featuredLotId : undefined;
-  const { data, isPending, isError, error, refetch } = useQuery(
+  const { data, isPending, isError, refetch } = useQuery(
     scheduledAuctionPageQuery({ ...filters, search }, page, featuredLotId),
   );
 
@@ -142,9 +142,7 @@ function HomePage() {
           We couldn't load upcoming auctions
         </h1>
         <p className="mt-2 text-sm text-ink-muted">
-          {error instanceof Error
-            ? error.message
-            : "We couldn't reach the auction service. Try again in a moment."}
+          We're temporarily unable to load the upcoming auctions. Please try again shortly.
         </p>
         <button
           type="button"
@@ -674,8 +672,8 @@ function PropertyTable({
           Liens for Auction ({total.toLocaleString("en-US")})
         </h2>
         <p className="text-xs text-ink-muted">
-          Showing {firstResult.toLocaleString("en-US")}–
-          {lastResult.toLocaleString("en-US")}{" "}of {total.toLocaleString("en-US")}
+          Showing {firstResult.toLocaleString("en-US")}–{lastResult.toLocaleString("en-US")} of{" "}
+          {total.toLocaleString("en-US")}
         </p>
       </div>
       {/* Mobile cards */}
