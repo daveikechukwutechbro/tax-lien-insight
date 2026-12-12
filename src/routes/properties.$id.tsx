@@ -10,12 +10,13 @@ import { addWatchItem, placeBidApi, getLotEligibility, removeWatchlistItem } fro
 import { watchlistQuery, profileQuery, dashboardSummaryQuery } from "@/lib/queries/dashboard";
 import { SmartBackButton } from "@/components/site/smart-back";
 
-export type PropertySearch = { lot?: string; auction?: string };
+export type PropertySearch = { lot?: string; auction?: string; returnTo?: "/" };
 
 export const Route = createFileRoute("/properties/$id")({
   validateSearch: (s): PropertySearch => ({
     lot: typeof s.lot === "string" ? s.lot : undefined,
     auction: typeof s.auction === "string" ? s.auction : undefined,
+    returnTo: s.returnTo === "/" ? "/" : undefined,
   }),
   head: ({ params }) => ({
     meta: [
@@ -33,12 +34,14 @@ const fmt = (n: number) => n.toLocaleString("en-US", { style: "currency", curren
 
 function PropertyDetail() {
   const { id } = Route.useParams();
-  const { lot, auction } = Route.useSearch();
+  const { lot, auction, returnTo } = Route.useSearch();
   const { data, isLoading, error } = useQuery(propertyDetailQuery(id, { lotId: lot, auctionId: auction }));
   const { user, loading: sessionLoading } = useSession();
   const hydrated = useHydrated();
   const router = useRouter();
   const qc = useQueryClient();
+  const [mainIdx, setMainIdx] = useState(0);
+  const [viewer, setViewer] = useState<number | null>(null);
   const { data: watched = [] } = useQuery(watchlistQuery(user?.id));
 
   const lien = data?.lien ?? null;
@@ -76,15 +79,18 @@ function PropertyDetail() {
   if (error || !data) return (
     <div className="container-tight py-16">
       <h1 className="font-display text-3xl text-navy">Property not found</h1>
-      <SmartBackButton to="/search" className="mt-4 inline-flex text-sm text-navy underline underline-offset-4" />
+      <SmartBackButton
+        to={auction ? `/auctions/${auction}` : "/search"}
+        returnTo={returnTo}
+        label={returnTo ? "← Back to listings" : undefined}
+        className="mt-4 inline-flex text-sm text-navy underline underline-offset-4"
+      />
     </div>
   );
 
   const p = data;
   const gallery = [p.image_url, ...p.gallery_urls].filter(Boolean) as string[];
-  const [mainIdx, setMainIdx] = useState(0);
   const mainSafe = mainIdx < gallery.length ? mainIdx : 0;
-  const [viewer, setViewer] = useState<number | null>(null);
   const media = [
     ...gallery.map((url) => ({ type: "image" as const, url })),
     ...(p.video_url ? [{ type: "video" as const, url: p.video_url }] : []),
@@ -101,7 +107,14 @@ function PropertyDetail() {
       <div className="container-tight pt-4 sm:pt-6">
         <SmartBackButton
           to={auction ? `/auctions/${auction}` : "/search"}
-          label={auction ? "← Back to auction" : "← Back to search"}
+          returnTo={returnTo}
+          label={
+            returnTo
+              ? "← Back to listings"
+              : auction
+                ? "← Back to auction"
+                : "← Back to search"
+          }
           className="text-xs font-500 text-ink-muted hover:text-navy"
         />
         <div className="mt-2 grid gap-6 lg:grid-cols-[1fr_360px]">

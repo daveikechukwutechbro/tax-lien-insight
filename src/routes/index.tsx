@@ -271,7 +271,7 @@ function FeaturedPropertyCard({ property }: { property: ScheduledPropertyRow }) 
           <Link
             to="/properties/$id"
             params={{ id: property.property_id }}
-            search={{ lot: property.lien_id, auction: property.auction_id }}
+            search={{ lot: property.lien_id, auction: property.auction_id, returnTo: "/" }}
             className="mt-5 inline-flex min-h-11 w-fit items-center gap-2 rounded-md bg-navy px-4 py-2.5 text-sm font-600 text-primary-foreground transition-colors hover:bg-navy-deep"
           >
             View property details <ArrowRight className="size-4" />
@@ -752,7 +752,7 @@ function PropertyTable({
                       <Link
                         to="/properties/$id"
                         params={{ id: p.property_id }}
-                        search={{ lot: p.lien_id, auction: p.auction_id }}
+                        search={{ lot: p.lien_id, auction: p.auction_id, returnTo: "/" }}
                         className="inline-flex items-center gap-1.5 rounded-md border border-hairline px-3 py-1.5 text-xs font-500 text-ink transition-colors hover:border-navy hover:text-navy"
                       >
                         <Eye className="size-3.5" /> View Details
@@ -841,6 +841,7 @@ function PropertyCard({ p, fmt }: { p: ScheduledPropertyRow; fmt: (n: number) =>
         <Link
           to="/properties/$id"
           params={{ id: p.property_id }}
+          search={{ lot: p.lien_id, auction: p.auction_id, returnTo: "/" }}
           className="inline-flex items-center gap-1.5 rounded-md border border-hairline px-3 py-1.5 text-xs font-500 text-ink transition-colors hover:border-navy hover:text-navy"
         >
           <Eye className="size-3.5" /> View Details

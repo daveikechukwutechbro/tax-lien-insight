@@ -257,7 +257,7 @@ export function SiteHeader() {
                   </SheetClose>
                   <SheetClose asChild>
                     <Link
-                      to="/help"
+                      to="/support"
                       className="mt-3 flex items-center gap-2 text-sm font-500 text-ink-muted transition-colors hover:text-navy"
                     >
                       Help &amp; Support
