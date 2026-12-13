@@ -46,7 +46,7 @@ const items: Item[] = [
   { to: "/dashboard/messages", label: "Messages", icon: MessageSquare },
 ];
 
-export function DashboardSidebar() {
+export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void } = {}) {
   const { user } = useSession();
   const router = useRouter();
   const qc = useQueryClient();
@@ -110,6 +110,7 @@ export function DashboardSidebar() {
           <Link
             key={to}
             to={to}
+            onClick={onNavigate}
             activeOptions={{ exact }}
             className="flex items-center gap-2.5 rounded-md px-3 py-2 text-ink transition-colors hover:bg-surface-alt"
             activeProps={{ className: "bg-navy/5 text-navy font-600 border-l-2 border-navy" }}

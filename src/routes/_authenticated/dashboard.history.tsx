@@ -62,8 +62,8 @@ function History() {
               ))}
             </div>
             {/* Desktop table */}
-            <div className="hidden sm:block">
-              <table className="w-full text-sm">
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead className="border-b border-hairline bg-surface-alt text-left text-xs font-600 uppercase tracking-wider text-ink-muted">
                   <tr>
                     <th className="px-4 py-2">Date</th>

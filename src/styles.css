@@ -78,6 +78,7 @@
 
 :root {
   --radius: 0.75rem;
+  --mobile-dashboard-nav-height: 3.5rem;
   /* Modern fintech light theme: cool porcelain background, deep teal-ink
      primary, warm amber accent. */
   --background: oklch(0.986 0.003 250);

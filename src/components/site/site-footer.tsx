@@ -31,7 +31,7 @@ function FooterAnchor({ to, label }: FooterLink) {
   );
 }
 
-export function SiteFooter() {
+export function SiteFooter({ mobileNavVisible = false }: { mobileNavVisible?: boolean }) {
   const { user, loading } = useSession();
   const {
     siteName,
@@ -72,7 +72,13 @@ export function SiteFooter() {
   ].filter((s) => s.url && s.url.trim() !== "");
 
   return (
-    <footer className="mt-16 border-t border-hairline bg-navy-deep text-primary-foreground">
+    <footer
+      className={`mt-16 w-full min-w-0 border-t border-hairline bg-navy-deep text-primary-foreground ${
+        mobileNavVisible
+          ? "pb-[calc(var(--mobile-dashboard-nav-height)+env(safe-area-inset-bottom))] lg:pb-0"
+          : ""
+      }`}
+    >
       <div className="container-tight grid gap-8 py-10 sm:grid-cols-2 sm:gap-x-8 md:gap-10 lg:grid-cols-4 lg:py-12">
         <div className="space-y-3">
           <div className="font-display text-lg font-600 text-primary-foreground">
@@ -102,7 +108,9 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10">
         <div className="container-tight flex flex-col items-start justify-between gap-2 py-4 text-xs text-primary-foreground/60 sm:flex-row sm:items-center sm:py-5">
-          <p>© {new Date().getFullYear()} {siteName}. All rights reserved.</p>
+          <p>
+            © {new Date().getFullYear()} {siteName}. All rights reserved.
+          </p>
           <p>{footerLegal}</p>
         </div>
       </div>
@@ -113,9 +121,7 @@ export function SiteFooter() {
 function FooterCol({ title, links }: { title: string; links: FooterLink[] }) {
   return (
     <div>
-      <div className="mb-3 text-xs font-600 uppercase tracking-[0.22em] text-gold">
-        {title}
-      </div>
+      <div className="mb-3 text-xs font-600 uppercase tracking-[0.22em] text-gold">{title}</div>
       <ul className="space-y-2">
         {links.map((l) => (
           <li key={`${l.to}-${l.label}`}>

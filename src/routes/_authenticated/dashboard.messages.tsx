@@ -43,7 +43,10 @@ function Messages() {
         {rows.map((m) => {
           const fromSupport = m.sender_id !== user?.id;
           return (
-            <div key={m.id} className={`max-w-[80%] rounded-xl border border-hairline p-3 ${fromSupport ? "bg-surface" : "ml-auto bg-navy text-primary-foreground"}`}>
+            <div
+              key={m.id}
+              className={`min-w-0 max-w-[80%] break-words rounded-xl border border-hairline p-3 ${fromSupport ? "bg-surface" : "ml-auto bg-navy text-primary-foreground"}`}
+            >
               {m.subject && <div className="text-xs font-600 opacity-80">{m.subject}</div>}
               <p className="text-sm">{m.body}</p>
               <div className="mt-1 text-[10px] opacity-70">{new Date(m.created_at).toLocaleString()} · {fromSupport ? "Support" : "You"}</div>

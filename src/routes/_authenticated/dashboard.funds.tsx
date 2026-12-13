@@ -217,7 +217,7 @@ function FundsPage() {
       </details>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <main className="min-w-0">
+        <section className="min-w-0">
           <h2 className="font-display text-lg font-600 text-navy">Voucher Funding</h2>
           <p className="mt-1 text-sm text-ink-muted">
             Submit an eligible voucher for administrator review.
@@ -422,7 +422,7 @@ function FundsPage() {
               visible only to authorized reviewers.
             </p>
           </form>
-        </main>
+        </section>
         <aside className="space-y-4">
           <div className="rounded-xl border border-hairline bg-surface p-4">
             <div className="flex items-center gap-1.5 text-sm font-600 text-navy">

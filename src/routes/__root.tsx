@@ -18,7 +18,7 @@ import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
 import { MobileBottomNav } from "@/components/dashboard/bottom-nav";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
-import { Sheet, SheetContent, SheetOverlay } from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Toaster } from "sonner";
 import { onAuthChange, logout, emitAuthChange } from "@/lib/backend-auth";
 import { useSession } from "@/hooks/use-session";
@@ -155,7 +155,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     return {
       meta: [
         { charSet: "utf-8" },
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        {
+          name: "viewport",
+          content:
+            "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+        },
         { title },
         { name: "description", content: description },
         { name: "author", content: siteName },
@@ -290,7 +294,35 @@ function RootComponent() {
   const { user, loading } = useSession();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileInputFocused, setMobileInputFocused] = useState(false);
   useEffect(() => setMenuOpen(false), [location.href]);
+
+  useEffect(() => {
+    const isMobile = () => window.matchMedia("(max-width: 1023px)").matches;
+    const isTextEntry = (target: EventTarget | null) =>
+      target instanceof HTMLElement &&
+      target.matches(
+        'input:not([type="hidden"]):not([type="button"]):not([type="submit"]), textarea, select, [contenteditable="true"]',
+      );
+    const updateFocus = (target: EventTarget | null) => {
+      setMobileInputFocused(isMobile() && isTextEntry(target));
+    };
+    const onFocusIn = (event: FocusEvent) => updateFocus(event.target);
+    const onFocusOut = () => {
+      window.setTimeout(() => updateFocus(document.activeElement), 0);
+    };
+    const onResize = () => updateFocus(document.activeElement);
+
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    window.addEventListener("resize", onResize);
+    updateFocus(document.activeElement);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
 
   useEffect(() => {
     const sub = onAuthChange(() => {
@@ -309,32 +341,40 @@ function RootComponent() {
   }
 
   const signedIn = !loading && !!user;
+  const mobileNavVisible = signedIn && !mobileInputFocused;
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <div className="flex min-h-screen min-w-0 flex-col bg-background text-foreground">
         <PreviewBanner />
         <SiteHeader />
-        <main className={signedIn ? "flex-1 pb-24 lg:pb-0" : "flex-1"}>
+        <main
+          className={
+            mobileNavVisible
+              ? "min-w-0 flex-1 pb-[calc(var(--mobile-dashboard-nav-height)+env(safe-area-inset-bottom))] lg:pb-0"
+              : "min-w-0 flex-1"
+          }
+        >
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
         </main>
-        <SiteFooter />
+        <SiteFooter mobileNavVisible={mobileNavVisible} />
         {signedIn && (
           <>
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-              <SheetOverlay />
               <SheetContent
                 side="left"
-                className="w-[260px] p-0"
+                className="h-dvh max-h-dvh w-[260px] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain p-0"
                 onOpenAutoFocus={(e) => e.preventDefault()}
               >
-                <div className="h-[calc(100vh-4rem)] overflow-y-auto py-4">
-                  <DashboardSidebar />
+                <div className="px-3 pb-4 pt-14">
+                  <DashboardSidebar onNavigate={() => setMenuOpen(false)} />
                 </div>
               </SheetContent>
             </Sheet>
-            <MobileBottomNav onMore={() => setMenuOpen(true)} moreOpen={menuOpen} />
+            {mobileNavVisible && (
+              <MobileBottomNav onMore={() => setMenuOpen(true)} moreOpen={menuOpen} />
+            )}
           </>
         )}
         <Toaster richColors position="top-right" closeButton />

@@ -42,7 +42,7 @@ function DashboardLayout() {
   const isRoot = location.pathname === "/dashboard";
 
   return (
-    <div className="bg-background">
+    <div className="min-w-0 bg-background">
       <div className="container-tight pt-4 lg:pt-6">
         <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-6">
           <div className="hidden lg:block">

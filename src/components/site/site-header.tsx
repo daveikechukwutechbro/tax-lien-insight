@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { profileQuery, unreadNotificationsQuery } from "@/lib/queries/dashboard";
 import { ProfileMenu } from "@/components/site/profile-menu";
 import { ThemeToggle } from "@/components/site/theme-toggle";
-import { Sheet, SheetTrigger, SheetContent, SheetOverlay, SheetClose } from "@/components/ui/sheet";
+import { Sheet, SheetTrigger, SheetContent, SheetClose } from "@/components/ui/sheet";
 import { useSiteContent } from "@/lib/site-content";
 
 export function BrandName({ name }: { name: string }) {
@@ -207,7 +207,6 @@ export function SiteHeader() {
                   <Menu className="size-5" strokeWidth={1.75} />
                 </button>
               </SheetTrigger>
-              <SheetOverlay />
               <SheetContent side="left" className="w-[280px] overflow-y-auto">
                 {!loading && !user && (
                   <div className="space-y-2 px-4 pb-4 pt-6">

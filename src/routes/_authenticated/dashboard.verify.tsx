@@ -134,10 +134,19 @@ function Verify() {
             <input required maxLength={2} value={form.state} onChange={(e) => set("state", e.target.value.toUpperCase())} className="input mt-1 uppercase" />
           </label>
           <label className="text-sm sm:col-span-2">Government-issued ID (driver's license, passport)
-            <div className="mt-1 flex items-center gap-3 rounded-md border border-dashed border-hairline bg-surface-alt p-3">
+            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-3 rounded-md border border-dashed border-hairline bg-surface-alt p-3">
               <Upload className="size-4 text-ink-muted" />
-              <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-xs" />
-              {file && <span className="text-xs text-ink-muted">{file.name}</span>}
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                className="min-w-0 max-w-full text-xs"
+              />
+              {file && (
+                <span className="min-w-0 max-w-full break-all text-xs text-ink-muted">
+                  {file.name}
+                </span>
+              )}
             </div>
           </label>
           <div className="sm:col-span-2">

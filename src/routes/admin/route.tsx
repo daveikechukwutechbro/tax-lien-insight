@@ -13,7 +13,7 @@ import {
 import { ADMIN_SITE } from "@/lib/site-mode";
 import { AdminNav } from "@/components/admin/admin-sidebar";
 import { PageSkeleton } from "@/components/site/page-skeleton";
-import { Sheet, SheetContent, SheetOverlay } from "@/components/ui/sheet";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Landmark, PanelLeft, ExternalLink, LogOut } from "lucide-react";
 
 function isAdminUser(user: BackendUser | null): boolean {
@@ -110,7 +110,6 @@ function AdminShell() {
 
       {/* Mobile drawer */}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetOverlay />
         <SheetContent
           side="left"
           className="w-[260px] p-0"

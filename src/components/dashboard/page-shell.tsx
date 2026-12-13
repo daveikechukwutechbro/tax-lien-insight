@@ -13,12 +13,12 @@ export function PageIntro({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:justify-between">
       <div className="min-w-0">
         <h1 className="font-display text-2xl font-600 text-navy sm:text-3xl lg:text-4xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-ink-muted sm:text-[15px]">{subtitle}</p>}
       </div>
-      {actions && <div className="shrink-0">{actions}</div>}
+      {actions && <div className="max-w-full">{actions}</div>}
     </div>
   );
 }
