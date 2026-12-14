@@ -329,7 +329,7 @@ function BroadcastsAdmin() {
           <div className="text-xs font-500 uppercase tracking-wider text-ink-muted">Preview</div>
           <div className="mt-3 rounded-lg border border-hairline bg-surface-alt p-4">
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-navy text-white">
+              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-navy text-primary-foreground">
                 <Bell className="size-4" />
               </div>
               <div className="min-w-0">

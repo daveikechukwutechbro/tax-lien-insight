@@ -58,6 +58,9 @@ npx wrangler secret put OBJECT_STORAGE_SECRET_KEY
 npx wrangler deploy --config wrangler.jsonc
 ```
 
+Voucher uploads fail closed in production unless every object-storage setting is
+present and the endpoint is HTTPS. Local filesystem storage is development-only.
+
 Generate `VOUCHER_ENCRYPTION_KEY` locally with
 `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`
 and enter the output only at the Wrangler secret prompt. Do not rotate this key

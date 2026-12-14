@@ -47,7 +47,7 @@ export function MobileBottomNav({ onMore, moreOpen }: { onMore: () => void; more
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/80 lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 touch-pan-y overscroll-x-none border-t border-hairline bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/80 lg:hidden"
       style={{
         paddingRight: "env(safe-area-inset-right)",
         paddingBottom: "env(safe-area-inset-bottom)",

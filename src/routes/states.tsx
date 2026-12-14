@@ -46,7 +46,7 @@ function StateLoadError({
         {error instanceof Error ? error.message : "Please try again in a moment."}
       </p>
       <button
-        className="mt-4 rounded bg-navy px-4 py-2 text-sm text-white"
+        className="mt-4 rounded bg-navy px-4 py-2 text-sm text-primary-foreground"
         onClick={() => {
           router.invalidate();
           reset();

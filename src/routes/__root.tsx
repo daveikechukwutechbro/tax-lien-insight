@@ -345,16 +345,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="flex min-h-screen min-w-0 flex-col bg-background text-foreground">
+      <div className="flex min-h-dvh min-w-0 flex-col overflow-x-clip overscroll-x-none bg-background text-foreground">
         <PreviewBanner />
         <SiteHeader />
-        <main
-          className={
-            mobileNavVisible
-              ? "min-w-0 flex-1 pb-[calc(var(--mobile-dashboard-nav-height)+env(safe-area-inset-bottom))] lg:pb-0"
-              : "min-w-0 flex-1"
-          }
-        >
+        <main className="min-w-0 flex-1">
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
         </main>

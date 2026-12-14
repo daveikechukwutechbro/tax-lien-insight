@@ -16,7 +16,7 @@ export function RouteNotFound() {
         <div className="mt-6 flex justify-center gap-3">
           <Link
             to="/auctions"
-            className="inline-flex items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-navy-soft"
+            className="inline-flex items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-navy-soft"
           >
             <House className="size-4" strokeWidth={1.75} />
             Browse auctions
@@ -43,7 +43,7 @@ export function RouteErrorFallback({ reset }: { error?: unknown; reset?: () => v
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-navy-soft"
+            className="inline-flex items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-navy-soft"
           >
             <RefreshCcw className="size-4" strokeWidth={1.75} />
             Retry

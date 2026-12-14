@@ -1,7 +1,7 @@
 /**
- * Integration tests. These require a reachable PostgreSQL instance and are
- * SKIPPED automatically when DATABASE_URL is not set (e.g. in this dev env).
- * Run with: DATABASE_URL=postgres://... npm run test
+ * Integration tests require an explicitly selected, disposable PostgreSQL
+ * database. They are never enabled in a production environment.
+ * Run with RUN_INTEGRATION_TESTS=1 and a test-only DATABASE_URL.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { randomBytes } from "node:crypto";
@@ -33,7 +33,10 @@ import { getDocumentUrl } from "../src/documents/documents.service.js";
 import { createJurisdiction } from "../src/jurisdictions/jurisdictions.service.js";
 import { v4 as uuid } from "uuid";
 
-const db = process.env.DATABASE_URL ? describe : describe.skip;
+const db =
+  process.env.RUN_INTEGRATION_TESTS === "1" && process.env.DATABASE_URL && !config.isProduction
+    ? describe
+    : describe.skip;
 
 async function activate(userId: string) {
   await getPool().query(`UPDATE users SET status='active', email_verified=true, email_verified_at=now() WHERE id=$1`, [userId]);

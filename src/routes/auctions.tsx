@@ -28,7 +28,7 @@ export const Route = createFileRoute("/auctions")({
         <p className="mt-2 text-sm text-ink-muted">
           {error instanceof Error ? error.message : "Please try again in a moment."}
         </p>
-        <button className="mt-4 rounded bg-navy px-4 py-2 text-sm text-white" onClick={() => { router.invalidate(); reset(); }}>Retry</button>
+        <button className="mt-4 rounded bg-navy px-4 py-2 text-sm text-primary-foreground" onClick={() => { router.invalidate(); reset(); }}>Retry</button>
       </div>
     );
   },

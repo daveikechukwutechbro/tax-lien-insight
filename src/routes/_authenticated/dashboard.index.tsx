@@ -94,7 +94,11 @@ function DashboardOverview() {
           label="Total Bids"
           value={summary ? String(summary.bids.count) : "…"}
           subvalue={
-            summary ? `${summary.bids.winning} winning · ${summary.bids.outbid} outbid` : "loading…"
+            summary
+              ? summary.bids.count === 0
+                ? "No bids yet"
+                : `${summary.bids.winning} winning · ${summary.bids.outbid} outbid`
+              : "loading…"
           }
           cta="View Bids"
           href="/dashboard/bids"
@@ -102,7 +106,8 @@ function DashboardOverview() {
         <MiniStat
           icon={<CreditCard className="size-4" />}
           label="Total Paid"
-          value={sf(summary?.payments.paid)}
+          value={summary ? sf(summary.payments.paid) : "…"}
+          subvalue={summary && summary.payments.paid === 0 ? "No payments recorded yet" : undefined}
           cta="History"
           href="/dashboard/payments"
         />
@@ -111,7 +116,10 @@ function DashboardOverview() {
           label="Certificates Won"
           value={summary ? String(summary.awards.count) : "…"}
           accent="text-warning"
-          value2={summary ? fmt(summary.awards.principalValue) : undefined}
+          value2={
+            summary && summary.awards.count > 0 ? fmt(summary.awards.principalValue) : undefined
+          }
+          subvalue={summary && summary.awards.count === 0 ? "No certificates won yet" : undefined}
           cta="Won Properties"
           href="/dashboard/won"
         />
@@ -119,7 +127,15 @@ function DashboardOverview() {
           icon={<Award className="size-4" />}
           label="Awaiting Redemption"
           value={summary ? String(summary.redemptions.active) : "…"}
-          subvalue={summary ? `${summary.redemptions.completed} completed` : undefined}
+          subvalue={
+            summary
+              ? summary.redemptions.active === 0
+                ? summary.redemptions.completed === 0
+                  ? "No redemption activity yet"
+                  : "Nothing awaiting redemption"
+                : `${summary.redemptions.completed} completed`
+              : undefined
+          }
           cta="Redemptions"
           href="/dashboard/history"
         />
@@ -127,7 +143,13 @@ function DashboardOverview() {
           icon={<BadgeCheck className="size-4" />}
           label="Redeemed"
           value={summary ? String(summary.redemptions.completed) : "…"}
-          subvalue={summary ? `Interest ${fmt(summary.redemptions.realizedInterest)}` : undefined}
+          subvalue={
+            summary
+              ? summary.redemptions.completed === 0
+                ? "No redemptions yet"
+                : `Interest ${fmt(summary.redemptions.realizedInterest)}`
+              : undefined
+          }
           cta="History"
           href="/dashboard/history"
         />

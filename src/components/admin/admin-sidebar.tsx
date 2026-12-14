@@ -91,7 +91,8 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
                 activeOptions={{ exact }}
                 className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-500 text-ink transition-colors hover:bg-surface-alt hover:text-navy"
                 activeProps={{
-                  className: "bg-navy text-white shadow-sm hover:bg-navy hover:text-white font-600",
+                  className:
+                    "bg-navy text-primary-foreground shadow-sm hover:bg-navy hover:text-primary-foreground font-600",
                 }}
               >
                 <Icon className="size-4" strokeWidth={2} />

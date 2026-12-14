@@ -30,7 +30,7 @@ export const Route = createFileRoute("/auctions/$id")({
           {error instanceof Error ? error.message : "Please try again in a moment."}
         </p>
         <div className="mt-4 flex justify-center gap-2">
-          <button className="rounded bg-navy px-4 py-2 text-sm text-white" onClick={() => { router.invalidate(); reset(); }}>Retry</button>
+          <button className="rounded bg-navy px-4 py-2 text-sm text-primary-foreground" onClick={() => { router.invalidate(); reset(); }}>Retry</button>
           <SmartBackButton to="/auctions" className="rounded border border-hairline bg-surface px-4 py-2 text-sm text-navy hover:border-navy" />
         </div>
       </div>

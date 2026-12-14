@@ -171,18 +171,40 @@ class S3StorageProvider implements StorageProvider {
 let provider: StorageProvider | null = null;
 export function getStorageProvider(): StorageProvider {
   if (provider) return provider;
-  if (
-    config.objectStorageBucket &&
-    config.objectStorageAccessKey &&
-    config.objectStorageSecretKey &&
-    config.objectStorageEndpoint
-  ) {
+  const storageSettings = [
+    config.objectStorageBucket,
+    config.objectStorageAccessKey,
+    config.objectStorageSecretKey,
+    config.objectStorageEndpoint,
+  ];
+  const hasAnyStorageSetting = storageSettings.some(Boolean);
+  const storageConfigured = storageSettings.every(Boolean);
+
+  if (storageConfigured) {
+    let endpoint: URL;
+    try {
+      endpoint = new URL(config.objectStorageEndpoint);
+    } catch {
+      throw new ConfigurationError("Object storage endpoint is invalid");
+    }
+    if (
+      endpoint.protocol !== "https:" ||
+      !endpoint.hostname ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    ) {
+      throw new ConfigurationError("Object storage endpoint must be a clean HTTPS URL");
+    }
     provider = new S3StorageProvider(
-      config.objectStorageEndpoint,
+      endpoint.toString().replace(/\/$/, ""),
       config.objectStorageBucket,
       config.objectStorageAccessKey,
       config.objectStorageSecretKey,
     );
+  } else if (config.isProduction || hasAnyStorageSetting) {
+    throw new ConfigurationError("Object storage is not fully configured");
   } else {
     provider = new LocalStorageProvider();
     logger.warn("Object storage NOT_CONFIGURED — using local-dev storage (NOT for production)", {

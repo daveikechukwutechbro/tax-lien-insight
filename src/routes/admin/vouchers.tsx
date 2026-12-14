@@ -311,13 +311,13 @@ function AdminVouchers() {
         <div className="flex gap-2">
           <button
             onClick={() => setTab("review")}
-            className={`rounded-md px-3 py-2 text-sm font-600 ${tab === "review" ? "bg-navy text-white" : "border border-hairline"}`}
+            className={`rounded-md px-3 py-2 text-sm font-600 ${tab === "review" ? "bg-navy text-primary-foreground" : "border border-hairline"}`}
           >
             Submissions
           </button>
           <button
             onClick={() => setTab("catalog")}
-            className={`rounded-md px-3 py-2 text-sm font-600 ${tab === "catalog" ? "bg-navy text-white" : "border border-hairline"}`}
+            className={`rounded-md px-3 py-2 text-sm font-600 ${tab === "catalog" ? "bg-navy text-primary-foreground" : "border border-hairline"}`}
           >
             Catalogue
           </button>
